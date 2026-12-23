@@ -1,5 +1,13 @@
 # Update Logs
 
+## Versao 1.2.3 - Conexao com o Roblox Studio 0.750+
+
+Data do registro: 2026-12-23
+
+- O host padrao do plugin passou de `127.0.0.1` para `localhost`, porque o Studio passou a recusar requisicoes de plugins para IPs de loopback.
+- Configuracoes salvas ou digitadas com `127.0.0.1` ou `::1` sao convertidas para `localhost` automaticamente.
+- Regenerado `src/plugin/Amarillo.lua`.
+
 ## Versao 1.2.3 - Ajuste do default de ClickablePrompt
 
 Data do registro: 2026-09-15

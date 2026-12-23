@@ -515,7 +515,7 @@ local function loadSettings()
 	local saved = plugin:GetSetting(SETTINGS_KEY)
 	if type(saved) == "table" then
 		local migratedLegacyPort = false
-		state.host = saved.host or state.host
+		state.host = normalizeHost(saved.host or state.host)
 		state.portCustomized = saved.portCustomized == true
 		local savedPort = normalizePort(saved.port)
 		if savedPort then

@@ -868,6 +868,7 @@ local function saveSettingsFromView()
 	if nextHost == "" then
 		nextHost = DEFAULT_HOST
 	end
+	nextHost = normalizeHost(nextHost)
 
 	local nextPort = normalizePort(state.ui.settingsPortBox and state.ui.settingsPortBox.Text or state.port)
 	if not nextPort then
@@ -1021,7 +1022,7 @@ state.ui.settingsEndpointLabel = makeTextLabel(settingsCard, "Current: -", UDim2
 state.ui.settingsEndpointLabel.TextColor3 = Color3.fromRGB(139, 148, 158)
 local settingsHostTitle = makeTextLabel(settingsCard, "Host", UDim2.new(1, -32, 0, 18), UDim2.fromOffset(16, 50), 14)
 settingsHostTitle.Font = Enum.Font.GothamSemibold
-state.ui.settingsHostBox = makeTextBox(settingsCard, "127.0.0.1", UDim2.new(1, -32, 0, 34), UDim2.fromOffset(16, 74), false)
+state.ui.settingsHostBox = makeTextBox(settingsCard, DEFAULT_HOST, UDim2.new(1, -32, 0, 34), UDim2.fromOffset(16, 74), false)
 state.ui.settingsHostBox.TextYAlignment = Enum.TextYAlignment.Center
 local settingsPortTitle = makeTextLabel(settingsCard, "Port", UDim2.new(1, -32, 0, 18), UDim2.fromOffset(16, 120), 14)
 settingsPortTitle.Font = Enum.Font.GothamSemibold

@@ -16,7 +16,7 @@ local okScriptEditor, ScriptEditorService = pcall(function() return game:GetServ
 local SETTINGS_KEY = "AmarilloSettings"
 local PLUGIN_VERSION = "1.2.3"
 local AMARILLO_PROTOCOL_VERSION = 2
-local DEFAULT_HOST = "127.0.0.1"
+local DEFAULT_HOST = "localhost"
 local LEGACY_DEFAULT_PORT = 8123
 local DEFAULT_PORT = 8323
 local POLL_MIN_INTERVAL = 0.25
@@ -35,6 +35,14 @@ local SAFE_SET_ERROR_DEDUPE_SECONDS = 30.0
 local SAFE_SET_FAILURE_REPORT_LIMIT = 10
 local ERROR_REPORT_RETRY_SECONDS = 5.0
 local ERROR_REPORT_QUEUE_LIMIT = 100
+
+-- Studio 0.750+ rejects plugin requests to literal loopback IPs, but accepts localhost.
+function normalizeHost(host)
+	if host == "127.0.0.1" or host == "::1" or host == "[::1]" then
+		return "localhost"
+	end
+	return host
+end
 
 local state = {
 	host = DEFAULT_HOST,
@@ -665,7 +673,7 @@ function loadSettings()
 	local saved = plugin:GetSetting(SETTINGS_KEY)
 	if type(saved) == "table" then
 		local migratedLegacyPort = false
-		state.host = saved.host or state.host
+		state.host = normalizeHost(saved.host or state.host)
 		state.portCustomized = saved.portCustomized == true
 		local savedPort = normalizePort(saved.port)
 		if savedPort then
@@ -5068,6 +5076,7 @@ function saveSettingsFromView()
 	if nextHost == "" then
 		nextHost = DEFAULT_HOST
 	end
+	nextHost = normalizeHost(nextHost)
 
 	local nextPort = normalizePort(state.ui.settingsPortBox and state.ui.settingsPortBox.Text or state.port)
 	if not nextPort then
@@ -5221,7 +5230,7 @@ state.ui.settingsEndpointLabel = makeTextLabel(settingsCard, "Current: -", UDim2
 state.ui.settingsEndpointLabel.TextColor3 = Color3.fromRGB(139, 148, 158)
 local settingsHostTitle = makeTextLabel(settingsCard, "Host", UDim2.new(1, -32, 0, 18), UDim2.fromOffset(16, 50), 14)
 settingsHostTitle.Font = Enum.Font.GothamSemibold
-state.ui.settingsHostBox = makeTextBox(settingsCard, "127.0.0.1", UDim2.new(1, -32, 0, 34), UDim2.fromOffset(16, 74), false)
+state.ui.settingsHostBox = makeTextBox(settingsCard, DEFAULT_HOST, UDim2.new(1, -32, 0, 34), UDim2.fromOffset(16, 74), false)
 state.ui.settingsHostBox.TextYAlignment = Enum.TextYAlignment.Center
 local settingsPortTitle = makeTextLabel(settingsCard, "Port", UDim2.new(1, -32, 0, 18), UDim2.fromOffset(16, 120), 14)
 settingsPortTitle.Font = Enum.Font.GothamSemibold

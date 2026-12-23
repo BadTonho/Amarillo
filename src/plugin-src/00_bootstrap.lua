@@ -13,7 +13,7 @@ local okScriptEditor, ScriptEditorService = pcall(function() return game:GetServ
 local SETTINGS_KEY = "AmarilloSettings"
 local PLUGIN_VERSION = "1.2.3"
 local AMARILLO_PROTOCOL_VERSION = 2
-local DEFAULT_HOST = "127.0.0.1"
+local DEFAULT_HOST = "localhost"
 local LEGACY_DEFAULT_PORT = 8123
 local DEFAULT_PORT = 8323
 local POLL_MIN_INTERVAL = 0.25
@@ -32,6 +32,14 @@ local SAFE_SET_ERROR_DEDUPE_SECONDS = 30.0
 local SAFE_SET_FAILURE_REPORT_LIMIT = 10
 local ERROR_REPORT_RETRY_SECONDS = 5.0
 local ERROR_REPORT_QUEUE_LIMIT = 100
+
+-- Studio 0.750+ rejects plugin requests to literal loopback IPs, but accepts localhost.
+local function normalizeHost(host)
+	if host == "127.0.0.1" or host == "::1" or host == "[::1]" then
+		return "localhost"
+	end
+	return host
+end
 
 local state = {
 	host = DEFAULT_HOST,
