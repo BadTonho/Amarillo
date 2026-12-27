@@ -13,11 +13,18 @@ export function archiveChanges(root: string, current: string, next: string) {
     throw new Error(`Expected a version greater than ${current}.`);
   }
   const source = notesPath(root, "unreleased");
-  const target = notesPath(root, "v" + next);
+  const target = notesPath(root, `v${next}`);
+  const pending = path.join(path.dirname(source), "REGRESSIONS.md");
+  const regressions = fs.existsSync(pending) ? fs.readFileSync(pending, "utf8").trim() : "";
   const notes = fs.readFileSync(source, "utf8").trim();
   if (!notes) throw new Error("Preencha changelogs/unreleased/CHANGELOG.md antes de mudar a versão.");
-  fs.mkdirSync(path.dirname(target), { recursive: true });
-  fs.writeFileSync(target, notes + "\n", { flag: "wx" });
+  // Reserve the entire folder before writing either file. Never merge into history.
+  fs.mkdirSync(path.dirname(target));
+  fs.writeFileSync(target, `${notes}\n`, { flag: "wx" });
+  fs.writeFileSync(path.join(path.dirname(target), "REGRESSIONS.md"),
+    `# Regressões da versão ${next}\n\n${regressions || "Nenhuma correção de regressão registrada nesta versão."}\n`,
+    { flag: "wx" });
+  fs.writeFileSync(pending, "");
   fs.writeFileSync(source, "");
 }
 

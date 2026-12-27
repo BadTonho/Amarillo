@@ -31,8 +31,8 @@
     "start": "npm run build && node src/daemon/index.js",
     "start:workspace": "npm run build && node src/daemon/index.js --workspace .",
     "package:vsix": "npm run version:sync && npm run build && node scripts/package-vsix.js",
-    "test": "npm run build:scripts && npm run build && npm run build:tests && node --test tests/*.test.js",
-    "test:ci": "npm run check && npm test && npm run package:vsix"
+    "test": "npm run build && npm run build:tests && node scripts/run-tests.js",
+    "test:ci": "npm run check && node scripts/run-tests.js"
   },
   "engines": {
     "node": ">=22.0.0"
@@ -41,7 +41,8 @@
     "@biomejs/biome": "^2.5.4",
     "@types/node": "^22.19.18",
     "esbuild": "^0.25.0",
-    "typescript": "^6.0.3"
+    "typescript": "^6.0.3",
+    "yaml": "^2.9.1"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.29.0",
