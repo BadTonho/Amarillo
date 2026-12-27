@@ -613,6 +613,7 @@ local function makeButton(parent, text, size, position, callback)
 	button.Text = text
 	button.Font = Enum.Font.GothamSemibold
 	button.TextSize = 12
+	button.TextWrapped = true
 	button.TextColor3 = Color3.fromRGB(255, 255, 255)
 	button.BackgroundColor3 = Color3.fromRGB(9, 105, 218)
 	button.BorderSizePixel = 0
@@ -624,6 +625,13 @@ local function makeButton(parent, text, size, position, callback)
 	addStroke(button, Color3.fromRGB(60, 60, 60), 1)
 	button.MouseButton1Click:Connect(callback)
 	return button
+end
+
+-- Two equal columns with 16px outer margins and an 8px gutter.
+local function makeColumnButton(parent, text, column, y, height, callback)
+	local size = UDim2.new(0.5, -20, 0, height)
+	local position = UDim2.new(column * 0.5, column == 0 and 16 or 4, 0, y)
+	return makeButton(parent, text, size, position, callback)
 end
 
 local function makeTextBox(parent, placeholder, size, position, multiline)
@@ -917,6 +925,19 @@ end
 
 local toolbarButton = nil
 
+local function makeScrollPage(root, contentHeight, visible)
+	local page = Instance.new("ScrollingFrame")
+	page.BackgroundTransparency = 1
+	page.BorderSizePixel = 0
+	page.ScrollBarThickness = 6
+	page.ScrollingDirection = Enum.ScrollingDirection.Y
+	page.CanvasSize = UDim2.fromOffset(0, contentHeight)
+	page.Size = UDim2.fromScale(1, 1)
+	page.Visible = visible
+	safeSetParent(page, root, "UI page parent")
+	return page
+end
+
 local function buildPluginShell()
 	local toolbar = plugin:CreateToolbar("Amarillo")
 	toolbarButton = toolbar:CreateButton("Amarillo", "Open the Roblox <-> workspace bridge", "rbxassetid://92705629884726")
@@ -940,74 +961,52 @@ local function buildPluginShell()
 	root.Size = UDim2.fromScale(1, 1)
 	safeSetParent(root, widget, "UI root parent")
 
-	state.ui.homePage = Instance.new("Frame")
-	state.ui.homePage.BackgroundTransparency = 1
-	state.ui.homePage.Size = UDim2.fromScale(1, 1)
-	safeSetParent(state.ui.homePage, root, "UI home page parent")
-
-	state.ui.settingsPage = Instance.new("ScrollingFrame")
-	state.ui.settingsPage.BackgroundTransparency = 1
-	state.ui.settingsPage.BorderSizePixel = 0
-	state.ui.settingsPage.ScrollBarThickness = 6
-	state.ui.settingsPage.ScrollingDirection = Enum.ScrollingDirection.Y
-	state.ui.settingsPage.CanvasSize = UDim2.new(0, 0, 0, 920)
-	state.ui.settingsPage.Size = UDim2.fromScale(1, 1)
-	state.ui.settingsPage.Visible = false
-	safeSetParent(state.ui.settingsPage, root, "UI settings page parent")
-
-	state.ui.advancedPage = Instance.new("Frame")
-	state.ui.advancedPage.BackgroundTransparency = 1
-	state.ui.advancedPage.Size = UDim2.fromScale(1, 1)
-	state.ui.advancedPage.Visible = false
-	safeSetParent(state.ui.advancedPage, root, "UI advanced page parent")
-
-	state.ui.placeSetupPage = Instance.new("Frame")
-	state.ui.placeSetupPage.BackgroundTransparency = 1
-	state.ui.placeSetupPage.Size = UDim2.fromScale(1, 1)
-	state.ui.placeSetupPage.Visible = false
-	safeSetParent(state.ui.placeSetupPage, root, "UI place setup page parent")
+	state.ui.homePage = makeScrollPage(root, 566, true)
+	state.ui.settingsPage = makeScrollPage(root, 890, false)
+	state.ui.advancedPage = makeScrollPage(root, 738, false)
+	state.ui.placeSetupPage = makeScrollPage(root, 776, false)
 
 	return root
 end
 
 local function buildHomePage()
 local homeHero = makeCard(state.ui.homePage, UDim2.new(1, -20, 0, 160), UDim2.fromOffset(10, 12))
-local homeTitle = makeTextLabel(homeHero, "Amarillo v" .. PLUGIN_VERSION, UDim2.new(1, -120, 0, 28), UDim2.fromOffset(16, 14), 24)
+local homeTitle = makeTextLabel(homeHero, "Amarillo v" .. PLUGIN_VERSION, UDim2.new(1, -132, 0, 28), UDim2.fromOffset(16, 14), 22)
 homeTitle.Font = Enum.Font.GothamBold
-local homeSubtitle = makeTextLabel(homeHero, "Bridge Studio <-> Workspace", UDim2.new(1, -120, 0, 18), UDim2.fromOffset(16, 46), 13)
+local homeSubtitle = makeTextLabel(homeHero, "Bridge Studio <-> Workspace", UDim2.new(1, -132, 0, 32), UDim2.fromOffset(16, 46), 12)
 homeSubtitle.TextColor3 = Color3.fromRGB(139, 148, 158)
-state.ui.endpointLabel = makeTextLabel(homeHero, "", UDim2.new(1, -32, 0, 20), UDim2.fromOffset(16, 82), 16)
+state.ui.endpointLabel = makeTextLabel(homeHero, "", UDim2.new(1, -32, 0, 20), UDim2.fromOffset(16, 90), 16)
 state.ui.endpointLabel.Font = Enum.Font.Code
-local settingsButton = makeButton(homeHero, "Settings", UDim2.fromOffset(92, 30), UDim2.fromOffset(336, 16), openSettingsView)
+local settingsButton = makeButton(homeHero, "Settings", UDim2.fromOffset(92, 30), UDim2.new(1, -108, 0, 16), openSettingsView)
 setButtonStyle(settingsButton, "secondary")
-local advancedButton = makeButton(homeHero, "Advanced", UDim2.fromOffset(92, 30), UDim2.fromOffset(336, 54), openAdvancedView)
+local advancedButton = makeButton(homeHero, "Advanced", UDim2.fromOffset(92, 30), UDim2.new(1, -108, 0, 54), openAdvancedView)
 setButtonStyle(advancedButton, "ghost")
-state.ui.statusLabel = makeTextLabel(homeHero, "Status: disconnected", UDim2.new(1, -32, 0, 18), UDim2.fromOffset(16, 116), 14)
+state.ui.statusLabel = makeTextLabel(homeHero, "Status: disconnected", UDim2.new(1, -32, 0, 34), UDim2.fromOffset(16, 118), 14)
 
 local homeSummary = makeCard(state.ui.homePage, UDim2.new(1, -20, 0, 104), UDim2.fromOffset(10, 182))
 state.ui.projectLabel = makeTextLabel(homeSummary, "Workspace: -", UDim2.new(1, -32, 0, 18), UDim2.fromOffset(16, 16), 14)
 state.ui.sessionLabel = makeTextLabel(homeSummary, "Session: -", UDim2.new(1, -32, 0, 18), UDim2.fromOffset(16, 40), 14)
 state.ui.queueLabel = makeTextLabel(homeSummary, "Queue: -", UDim2.new(0.5, -20, 0, 18), UDim2.fromOffset(16, 66), 14)
-state.ui.conflictLabel = makeTextLabel(homeSummary, "Conflicts: 0", UDim2.new(0.5, -20, 0, 18), UDim2.fromOffset(210, 66), 14)
+state.ui.conflictLabel = makeTextLabel(homeSummary, "Conflicts: 0", UDim2.new(0.5, -20, 0, 18), UDim2.new(0.5, 4, 0, 66), 14)
 state.ui.targetProjectLabel = makeTextLabel(homeSummary, "Target project: Auto", UDim2.new(1, -32, 0, 18), UDim2.fromOffset(16, 86), 13)
 state.ui.targetProjectLabel.TextColor3 = Color3.fromRGB(139, 148, 158)
 
 local homeActions = makeCard(state.ui.homePage, UDim2.new(1, -20, 0, 144), UDim2.fromOffset(10, 300))
-local connectButton = makeButton(homeActions, "Connect", UDim2.fromOffset(136, 36), UDim2.fromOffset(16, 18), connectSession)
-local disconnectButton = makeButton(homeActions, "Disconnect", UDim2.fromOffset(136, 36), UDim2.fromOffset(160, 18), disconnectSession)
+local connectButton = makeColumnButton(homeActions, "Connect", 0, 18, 36, connectSession)
+local disconnectButton = makeColumnButton(homeActions, "Disconnect", 1, 18, 36, disconnectSession)
 setButtonStyle(disconnectButton, "secondary")
-local sendButton = makeButton(homeActions, "Receive from PC", UDim2.fromOffset(200, 36), UDim2.fromOffset(16, 72), manualPull)
-local receiveButton = makeButton(homeActions, "Send to PC", UDim2.fromOffset(200, 36), UDim2.fromOffset(224, 72), manualPush)
+local sendButton = makeColumnButton(homeActions, "Receive from PC", 0, 72, 36, manualPull)
+local receiveButton = makeColumnButton(homeActions, "Send to PC", 1, 72, 36, manualPush)
 setButtonStyle(receiveButton, "secondary")
-local homeHint = makeTextLabel(homeActions, "Use Advanced for tree, selection, playtest, and Luau.", UDim2.new(1, -32, 0, 18), UDim2.fromOffset(16, 118), 12)
+local homeHint = makeTextLabel(homeActions, "Advanced: tree, selection, playtest and Luau.", UDim2.new(1, -32, 0, 18), UDim2.fromOffset(16, 118), 12)
 homeHint.TextColor3 = Color3.fromRGB(139, 148, 158)
 
-local homeSafety = makeCard(state.ui.homePage, UDim2.new(1, -20, 0, 74), UDim2.fromOffset(10, 456))
-local homeConfirmTitle = makeTextLabel(homeSafety, "Privileged action confirmation", UDim2.new(1, -170, 0, 18), UDim2.fromOffset(16, 12), 14)
+local homeSafety = makeCard(state.ui.homePage, UDim2.new(1, -20, 0, 98), UDim2.fromOffset(10, 456))
+local homeConfirmTitle = makeTextLabel(homeSafety, "Privileged action confirmation", UDim2.new(1, -32, 0, 20), UDim2.fromOffset(16, 12), 14)
 homeConfirmTitle.Font = Enum.Font.GothamSemibold
-local homeConfirmHint = makeTextLabel(homeSafety, "Prompts before run_code and destructive API actions.", UDim2.new(1, -170, 0, 32), UDim2.fromOffset(16, 36), 12)
+local homeConfirmHint = makeTextLabel(homeSafety, "Prompts before run_code and destructive API actions.", UDim2.new(1, -148, 0, 48), UDim2.fromOffset(16, 40), 12)
 homeConfirmHint.TextColor3 = Color3.fromRGB(139, 148, 158)
-state.ui.homeConfirmPropToggle = makeButton(homeSafety, state.confirmPrivilegedActions and "Enabled" or "Disabled", UDim2.fromOffset(132, 32), UDim2.new(1, -148, 0, 20), togglePrivilegedActionConfirmation)
+state.ui.homeConfirmPropToggle = makeButton(homeSafety, state.confirmPrivilegedActions and "Enabled" or "Disabled", UDim2.fromOffset(108, 32), UDim2.new(1, -124, 0, 42), togglePrivilegedActionConfirmation)
 end
 
 local function buildSettingsPage()
@@ -1069,32 +1068,32 @@ local placeSetupButton = makeButton(state.ui.settingsPage, "Setup Place", UDim2.
 	showView("place_setup")
 end)
 placeSetupButton.Font = Enum.Font.GothamSemibold
-local placeSetupHint = makeTextLabel(state.ui.settingsPage, "Create a derived project for this place with exclusive folders.", UDim2.new(1, -20, 0, 18), UDim2.fromOffset(10, 586), 12)
+local placeSetupHint = makeTextLabel(state.ui.settingsPage, "Create a derived project for this place with exclusive folders.", UDim2.new(1, -20, 0, 28), UDim2.fromOffset(10, 586), 12)
 placeSetupHint.TextColor3 = Color3.fromRGB(139, 148, 158)
 
 -- Sync target toggles
 local workspaceSyncTitle = makeTextLabel(state.ui.settingsPage, "Workspace sync", UDim2.new(1, -20, 0, 18), UDim2.fromOffset(10, 616), 14)
 workspaceSyncTitle.Font = Enum.Font.GothamSemibold
-local workspaceSyncHint = makeTextLabel(state.ui.settingsPage, "When disabled, Workspace is ignored in both sync directions.", UDim2.new(1, -160, 0, 32), UDim2.fromOffset(10, 638), 12)
+local workspaceSyncHint = makeTextLabel(state.ui.settingsPage, "When disabled, Workspace is ignored in both sync directions.", UDim2.new(1, -160, 0, 48), UDim2.fromOffset(10, 638), 12)
 workspaceSyncHint.TextColor3 = Color3.fromRGB(139, 148, 158)
 state.ui.workspaceSyncToggle = makeButton(state.ui.settingsPage, state.syncTargets and state.syncTargets.Workspace and "Enabled" or "Disabled", UDim2.fromOffset(120, 30), UDim2.new(1, -138, 0, 638), toggleWorkspaceSync)
 
 -- Optional Model detection toggle
 local modelDetectionTitle = makeTextLabel(state.ui.settingsPage, "Detect Models", UDim2.new(1, -20, 0, 18), UDim2.fromOffset(10, 690), 14)
 modelDetectionTitle.Font = Enum.Font.GothamSemibold
-local modelDetectionHint = makeTextLabel(state.ui.settingsPage, "When enabled, active mounts include compact Model metadata without downloading assets.", UDim2.new(1, -160, 0, 32), UDim2.fromOffset(10, 712), 12)
+local modelDetectionHint = makeTextLabel(state.ui.settingsPage, "When enabled, active mounts include compact Model metadata without downloading assets.", UDim2.new(1, -160, 0, 48), UDim2.fromOffset(10, 712), 12)
 modelDetectionHint.TextColor3 = Color3.fromRGB(139, 148, 158)
 state.ui.modelDetectionToggle = makeButton(state.ui.settingsPage, state.detectModels and "Enabled" or "Disabled", UDim2.fromOffset(120, 30), UDim2.new(1, -138, 0, 712), toggleModelDetection)
 
 -- Confirm privileged actions toggle
 local confirmPropTitle = makeTextLabel(state.ui.settingsPage, "Privileged action confirmation", UDim2.new(1, -20, 0, 18), UDim2.fromOffset(10, 764), 14)
 confirmPropTitle.Font = Enum.Font.GothamSemibold
-local confirmPropHint = makeTextLabel(state.ui.settingsPage, "Confirms run_code, modify_property, create_instance, delete_instance, or insert_model.", UDim2.new(1, -160, 0, 32), UDim2.fromOffset(10, 786), 12)
+local confirmPropHint = makeTextLabel(state.ui.settingsPage, "Confirms run_code, modify_property, create_instance, delete_instance, or insert_model.", UDim2.new(1, -160, 0, 48), UDim2.fromOffset(10, 786), 12)
 confirmPropHint.TextColor3 = Color3.fromRGB(139, 148, 158)
 
 state.ui.confirmPropToggle = makeButton(state.ui.settingsPage, state.confirmPrivilegedActions and "Enabled" or "Disabled", UDim2.fromOffset(120, 30), UDim2.new(1, -138, 0, 786), togglePrivilegedActionConfirmation)
 
-local settingsHint = makeTextLabel(state.ui.settingsPage, "Changing the endpoint or project requires reconnecting the plugin to the daemon.", UDim2.new(1, -20, 0, 18), UDim2.fromOffset(10, 834), 12)
+local settingsHint = makeTextLabel(state.ui.settingsPage, "Changing the endpoint or project requires reconnecting the plugin to the daemon.", UDim2.new(1, -20, 0, 42), UDim2.fromOffset(10, 838), 12)
 settingsHint.TextColor3 = Color3.fromRGB(139, 148, 158)
 end
 
@@ -1102,11 +1101,11 @@ local function buildAdvancedPage()
 local advancedHeader = makeCard(state.ui.advancedPage, UDim2.new(1, -20, 0, 72), UDim2.fromOffset(10, 12))
 local advancedBackButton = makeButton(advancedHeader, "Back", UDim2.fromOffset(76, 30), UDim2.fromOffset(16, 20), openHomeView)
 setButtonStyle(advancedBackButton, "secondary")
-local advancedSettingsButton = makeButton(advancedHeader, "Settings", UDim2.fromOffset(86, 30), UDim2.fromOffset(354, 20), openSettingsView)
+local advancedSettingsButton = makeButton(advancedHeader, "Settings", UDim2.fromOffset(86, 30), UDim2.new(1, -102, 0, 20), openSettingsView)
 setButtonStyle(advancedSettingsButton, "ghost")
-local advancedTitle = makeTextLabel(advancedHeader, "Advanced", UDim2.new(1, -200, 0, 26), UDim2.fromOffset(112, 12), 22)
+local advancedTitle = makeTextLabel(advancedHeader, "Advanced", UDim2.new(1, -214, 0, 26), UDim2.fromOffset(104, 12), 20)
 advancedTitle.Font = Enum.Font.GothamBold
-local advancedSubtitle = makeTextLabel(advancedHeader, "Inspection and playtest tools", UDim2.new(1, -200, 0, 16), UDim2.fromOffset(112, 40), 12)
+local advancedSubtitle = makeTextLabel(advancedHeader, "Inspect and playtest", UDim2.new(1, -214, 0, 28), UDim2.fromOffset(104, 40), 11)
 advancedSubtitle.TextColor3 = Color3.fromRGB(139, 148, 158)
 
 local advancedSummary = makeCard(state.ui.advancedPage, UDim2.new(1, -20, 0, 110), UDim2.fromOffset(10, 94))
@@ -1114,31 +1113,31 @@ state.ui.advancedStatusLabel = makeTextLabel(advancedSummary, "Status: disconnec
 state.ui.advancedProjectLabel = makeTextLabel(advancedSummary, "Workspace: -", UDim2.new(1, -32, 0, 18), UDim2.fromOffset(16, 36), 13)
 state.ui.advancedSessionLabel = makeTextLabel(advancedSummary, "Session: -", UDim2.new(1, -32, 0, 18), UDim2.fromOffset(16, 58), 13)
 state.ui.advancedQueueLabel = makeTextLabel(advancedSummary, "Queue: -", UDim2.new(0.5, -20, 0, 18), UDim2.fromOffset(16, 80), 13)
-state.ui.advancedConflictLabel = makeTextLabel(advancedSummary, "Conflicts: 0", UDim2.new(0.5, -20, 0, 18), UDim2.fromOffset(210, 80), 13)
+state.ui.advancedConflictLabel = makeTextLabel(advancedSummary, "Conflicts: 0", UDim2.new(0.5, -20, 0, 18), UDim2.new(0.5, 4, 0, 80), 13)
 
-local advancedActions = makeCard(state.ui.advancedPage, UDim2.new(1, -20, 0, 120), UDim2.fromOffset(10, 214))
-local previewTreeButton = makeButton(advancedActions, "Preview Tree", UDim2.fromOffset(100, 30), UDim2.fromOffset(16, 16), refreshTreePreview)
-local selectionButton = makeButton(advancedActions, "Selection", UDim2.fromOffset(92, 30), UDim2.fromOffset(124, 16), manualSelection)
+local advancedActions = makeCard(state.ui.advancedPage, UDim2.new(1, -20, 0, 184), UDim2.fromOffset(10, 214))
+local previewTreeButton = makeColumnButton(advancedActions, "Preview Tree", 0, 16, 32, refreshTreePreview)
+local selectionButton = makeColumnButton(advancedActions, "Selection", 1, 16, 32, manualSelection)
 setButtonStyle(selectionButton, "secondary")
-local blacklistButton = makeButton(advancedActions, "Blacklist Selection", UDim2.fromOffset(130, 30), UDim2.fromOffset(224, 16), blacklistSelection)
-local unblacklistButton = makeButton(advancedActions, "Unblacklist Selection", UDim2.fromOffset(136, 30), UDim2.fromOffset(364, 16), unblacklistSelection)
+local blacklistButton = makeColumnButton(advancedActions, "Blacklist Selection", 0, 56, 32, blacklistSelection)
+local unblacklistButton = makeColumnButton(advancedActions, "Unblacklist Selection", 1, 56, 32, unblacklistSelection)
 setButtonStyle(unblacklistButton, "secondary")
-local playStartButton = makeButton(advancedActions, "Play Start", UDim2.fromOffset(92, 30), UDim2.fromOffset(16, 58), function()
+local playStartButton = makeColumnButton(advancedActions, "Play Start", 0, 96, 32, function()
 	sendPlaytest("start")
 end)
-local playStopButton = makeButton(advancedActions, "Play Stop", UDim2.fromOffset(92, 30), UDim2.fromOffset(116, 58), function()
+local playStopButton = makeColumnButton(advancedActions, "Play Stop", 1, 96, 32, function()
 	sendPlaytest("stop")
 end)
 setButtonStyle(playStopButton, "secondary")
-local advancedSendButton = makeButton(advancedActions, "Receive from PC", UDim2.fromOffset(150, 30), UDim2.fromOffset(216, 58), manualPull)
-local advancedReceiveButton = makeButton(advancedActions, "Send to PC", UDim2.fromOffset(150, 30), UDim2.fromOffset(376, 58), manualPush)
+local advancedSendButton = makeColumnButton(advancedActions, "Receive from PC", 0, 136, 32, manualPull)
+local advancedReceiveButton = makeColumnButton(advancedActions, "Send to PC", 1, 136, 32, manualPush)
 setButtonStyle(advancedReceiveButton, "secondary")
 
-state.ui.codeBox = makeTextBox(state.ui.advancedPage, "Paste Luau here to execute in Studio...", UDim2.new(1, -20, 0, 112), UDim2.fromOffset(10, 346), true)
-local runCodeButton = makeButton(state.ui.advancedPage, "Run Luau", UDim2.fromOffset(132, 30), UDim2.fromOffset(10, 466), manualRunCode)
-state.ui.treeBox = makeTextBox(state.ui.advancedPage, "Tree preview / selection / results...", UDim2.new(1, -20, 0, 86), UDim2.fromOffset(10, 506), true)
+state.ui.codeBox = makeTextBox(state.ui.advancedPage, "Paste Luau here to execute in Studio...", UDim2.new(1, -20, 0, 112), UDim2.fromOffset(10, 410), true)
+local runCodeButton = makeButton(state.ui.advancedPage, "Run Luau", UDim2.fromOffset(132, 30), UDim2.fromOffset(10, 530), manualRunCode)
+state.ui.treeBox = makeTextBox(state.ui.advancedPage, "Tree preview / selection / results...", UDim2.new(1, -20, 0, 86), UDim2.fromOffset(10, 570), true)
 state.ui.treeBox.TextEditable = false
-state.ui.logBox = makeTextBox(state.ui.advancedPage, "Plugin log...", UDim2.new(1, -20, 0, 62), UDim2.fromOffset(10, 600), true)
+state.ui.logBox = makeTextBox(state.ui.advancedPage, "Plugin log...", UDim2.new(1, -20, 0, 62), UDim2.fromOffset(10, 664), true)
 state.ui.logBox.TextEditable = false
 end
 
@@ -1202,22 +1201,22 @@ state.ui.placeSetupIdBox.TextYAlignment = Enum.TextYAlignment.Center
 state.ui.placeSetupIdBox.Text = tostring(game.PlaceId)
 
 -- Service selection card
-local serviceCard = makeCard(state.ui.placeSetupPage, UDim2.new(1, -20, 0, 306), UDim2.fromOffset(10, 326))
+local serviceCard = makeCard(state.ui.placeSetupPage, UDim2.new(1, -20, 0, 346), UDim2.fromOffset(10, 326))
 local serviceTitle = makeTextLabel(serviceCard, "Exclusive folders", UDim2.new(1, -32, 0, 18), UDim2.fromOffset(16, 10), 14)
 serviceTitle.Font = Enum.Font.GothamSemibold
-local serviceHint = makeTextLabel(serviceCard, "Select which services get exclusive folders for this place.", UDim2.new(1, -32, 0, 18), UDim2.fromOffset(16, 30), 12)
+local serviceHint = makeTextLabel(serviceCard, "Select which services get exclusive folders for this place.", UDim2.new(1, -32, 0, 30), UDim2.fromOffset(16, 30), 12)
 serviceHint.TextColor3 = Color3.fromRGB(139, 148, 158)
 
 local serviceNames = { "ServerScriptService", "ServerStorage", "ReplicatedStorage", "ReplicatedFirst", "StarterGui", "StarterPlayer", "Workspace" }
-local serviceY = 54
+local serviceY = 64
 for i, serviceName in ipairs(serviceNames) do
 	local col = ((i - 1) % 2)
 	local row = math.floor((i - 1) / 2)
-	local xPos = 16 + col * 200
 	local yPos = serviceY + row * 30
 	local enabled = placeSetupServices[serviceName] == true
 	local label = enabled and ("☑ " .. serviceName) or ("☐ " .. serviceName)
-	local btn = makeButton(serviceCard, label, UDim2.fromOffset(190, 26), UDim2.fromOffset(xPos, yPos), function()
+	local btn
+	btn = makeColumnButton(serviceCard, label, col, yPos, 26, function()
 		placeSetupServices[serviceName] = not placeSetupServices[serviceName]
 		updateCheckboxStyle(btn, placeSetupServices[serviceName], serviceName)
 	end)
@@ -1229,35 +1228,37 @@ end
 
 -- Include base toggle
 local baseY = serviceY + math.ceil(#serviceNames / 2) * 30 + 8
-local baseTitle = makeTextLabel(serviceCard, "Include shared folders (sync/)", UDim2.new(1, -170, 0, 18), UDim2.fromOffset(16, baseY), 13)
+local baseTitle = makeTextLabel(serviceCard, "Include shared folders", UDim2.new(1, -148, 0, 32), UDim2.fromOffset(16, baseY), 13)
 baseTitle.Font = Enum.Font.GothamSemibold
-local baseHint = makeTextLabel(serviceCard, "If disabled, only exclusive folders will sync for this place.", UDim2.new(1, -170, 0, 28), UDim2.fromOffset(16, baseY + 20), 11)
+local baseHint = makeTextLabel(serviceCard, "If disabled, only exclusive folders will sync for this place.", UDim2.new(1, -32, 0, 30), UDim2.fromOffset(16, baseY + 36), 11)
 baseHint.TextColor3 = Color3.fromRGB(139, 148, 158)
-local baseToggle = makeButton(serviceCard, "Enabled", UDim2.fromOffset(120, 28), UDim2.new(1, -138, 0, baseY + 4), function()
+local baseToggle
+baseToggle = makeButton(serviceCard, "Enabled", UDim2.fromOffset(108, 28), UDim2.new(1, -124, 0, baseY + 4), function()
 	placeSetupIncludeBase = not placeSetupIncludeBase
 	updateBaseToggleStyle(baseToggle, placeSetupIncludeBase)
 end)
 updateBaseToggleStyle(baseToggle, placeSetupIncludeBase)
 
 -- Keep Unknowns toggle
-local keepUnknownsY = baseY + 56
-local keepUnknownsTitle = makeTextLabel(serviceCard, "Keep unmapped instances (keepUnknowns)", UDim2.new(1, -170, 0, 18), UDim2.fromOffset(16, keepUnknownsY), 13)
+local keepUnknownsY = baseY + 72
+local keepUnknownsTitle = makeTextLabel(serviceCard, "Keep unmapped instances", UDim2.new(1, -148, 0, 32), UDim2.fromOffset(16, keepUnknownsY), 13)
 keepUnknownsTitle.Font = Enum.Font.GothamSemibold
-local keepUnknownsHint = makeTextLabel(serviceCard, "If enabled, Studio-only instances will be kept instead of deleted.", UDim2.new(1, -170, 0, 28), UDim2.fromOffset(16, keepUnknownsY + 20), 11)
+local keepUnknownsHint = makeTextLabel(serviceCard, "If enabled, Studio-only instances will be kept instead of deleted.", UDim2.new(1, -32, 0, 30), UDim2.fromOffset(16, keepUnknownsY + 36), 11)
 keepUnknownsHint.TextColor3 = Color3.fromRGB(139, 148, 158)
-local keepUnknownsToggle = makeButton(serviceCard, "Enabled", UDim2.fromOffset(120, 28), UDim2.new(1, -138, 0, keepUnknownsY + 4), function()
+local keepUnknownsToggle
+keepUnknownsToggle = makeButton(serviceCard, "Enabled", UDim2.fromOffset(108, 28), UDim2.new(1, -124, 0, keepUnknownsY + 4), function()
 	placeSetupKeepUnknowns = not placeSetupKeepUnknowns
 	updateBaseToggleStyle(keepUnknownsToggle, placeSetupKeepUnknowns)
 end)
 updateBaseToggleStyle(keepUnknownsToggle, placeSetupKeepUnknowns)
 
 -- Status label for feedback
-state.ui.placeSetupStatus = makeTextLabel(state.ui.placeSetupPage, "", UDim2.new(1, -20, 0, 36), UDim2.fromOffset(10, 644), 12)
+state.ui.placeSetupStatus = makeTextLabel(state.ui.placeSetupPage, "", UDim2.new(1, -20, 0, 36), UDim2.fromOffset(10, 684), 12)
 state.ui.placeSetupStatus.TextColor3 = Color3.fromRGB(139, 148, 158)
 state.ui.placeSetupStatus.TextWrapped = true
 
 -- Create button
-local createButton = makeButton(state.ui.placeSetupPage, "Create Project", UDim2.new(1, -20, 0, 38), UDim2.fromOffset(10, 686), function()
+local createButton = makeButton(state.ui.placeSetupPage, "Create Project", UDim2.new(1, -20, 0, 38), UDim2.fromOffset(10, 726), function()
 	local placeName = state.ui.placeSetupNameBox and state.ui.placeSetupNameBox.Text or ""
 	if placeName == "" then
 		placeName = currentPlaceName()
@@ -1348,9 +1349,9 @@ state.ui.connectionPromptOverlay.Visible = false
 state.ui.connectionPromptOverlay.ZIndex = 20
 safeSetParent(state.ui.connectionPromptOverlay, root, "UI connection prompt parent")
 
-local connectionPromptCard = makeCard(state.ui.connectionPromptOverlay, UDim2.new(1, -48, 0, 220), UDim2.fromOffset(24, 170))
+local connectionPromptCard = makeCard(state.ui.connectionPromptOverlay, UDim2.new(1, -32, 0, 220), UDim2.new(0, 16, 0.5, -110))
 connectionPromptCard.ZIndex = 21
-state.ui.connectionPromptTitle = makeTextLabel(connectionPromptCard, "New VS Code connection", UDim2.new(1, -32, 0, 28), UDim2.fromOffset(16, 16), 22)
+state.ui.connectionPromptTitle = makeTextLabel(connectionPromptCard, "New VS Code connection", UDim2.new(1, -32, 0, 28), UDim2.fromOffset(16, 16), 19)
 state.ui.connectionPromptTitle.Font = Enum.Font.GothamBold
 state.ui.connectionPromptTitle.ZIndex = 22
 state.ui.connectionPromptBody = makeTextLabel(connectionPromptCard, "The plugin detected a connection request.", UDim2.new(1, -32, 0, 42), UDim2.fromOffset(16, 54), 14)
@@ -1359,15 +1360,15 @@ state.ui.connectionPromptHint = makeTextLabel(connectionPromptCard, "Accept to c
 state.ui.connectionPromptHint.TextColor3 = Color3.fromRGB(139, 148, 158)
 state.ui.connectionPromptHint.ZIndex = 22
 
-state.ui.connectionPromptAccept = makeButton(connectionPromptCard, "Accept", UDim2.fromOffset(132, 36), UDim2.fromOffset(16, 164), confirmPendingConnection)
+state.ui.connectionPromptAccept = makeColumnButton(connectionPromptCard, "Accept", 0, 164, 36, confirmPendingConnection)
 state.ui.connectionPromptAccept.ZIndex = 22
-state.ui.connectionPromptDecline = makeButton(connectionPromptCard, "Decline", UDim2.fromOffset(132, 36), UDim2.fromOffset(160, 164), declinePendingConnection)
+state.ui.connectionPromptDecline = makeColumnButton(connectionPromptCard, "Decline", 1, 164, 36, declinePendingConnection)
 setButtonStyle(state.ui.connectionPromptDecline, "secondary")
 state.ui.connectionPromptDecline.ZIndex = 22
-state.ui.connectionPromptChoosePc = makeButton(connectionPromptCard, "Keep PC files", UDim2.fromOffset(180, 36), UDim2.fromOffset(16, 164), choosePcTruth)
+state.ui.connectionPromptChoosePc = makeColumnButton(connectionPromptCard, "Keep PC files", 0, 164, 36, choosePcTruth)
 state.ui.connectionPromptChoosePc.Visible = false
 state.ui.connectionPromptChoosePc.ZIndex = 22
-state.ui.connectionPromptChooseStudio = makeButton(connectionPromptCard, "Keep Roblox Studio", UDim2.fromOffset(180, 36), UDim2.fromOffset(208, 164), chooseStudioTruth)
+state.ui.connectionPromptChooseStudio = makeColumnButton(connectionPromptCard, "Keep Roblox Studio", 1, 164, 36, chooseStudioTruth)
 setButtonStyle(state.ui.connectionPromptChooseStudio, "secondary")
 state.ui.connectionPromptChooseStudio.Visible = false
 state.ui.connectionPromptChooseStudio.ZIndex = 22
@@ -1384,10 +1385,10 @@ state.ui.propertyConfirmOverlay.Visible = false
 state.ui.propertyConfirmOverlay.ZIndex = 30
 safeSetParent(state.ui.propertyConfirmOverlay, root, "UI property confirm parent")
 
-local propertyConfirmCard = makeCard(state.ui.propertyConfirmOverlay, UDim2.new(1, -48, 0, 250), UDim2.fromOffset(24, 150))
+local propertyConfirmCard = makeCard(state.ui.propertyConfirmOverlay, UDim2.new(1, -32, 0, 250), UDim2.new(0, 16, 0.5, -125))
 propertyConfirmCard.ZIndex = 31
 
-state.ui.propertyConfirmTitle = makeTextLabel(propertyConfirmCard, "Confirm Privileged Action", UDim2.new(1, -32, 0, 28), UDim2.fromOffset(16, 16), 20)
+state.ui.propertyConfirmTitle = makeTextLabel(propertyConfirmCard, "Confirm Privileged Action", UDim2.new(1, -64, 0, 28), UDim2.fromOffset(16, 16), 18)
 state.ui.propertyConfirmTitle.Font = Enum.Font.GothamBold
 state.ui.propertyConfirmTitle.ZIndex = 32
 
@@ -1409,9 +1410,9 @@ local propertyConfirmHint = makeTextLabel(propertyConfirmCard, "Accept to apply 
 propertyConfirmHint.TextColor3 = Color3.fromRGB(139, 148, 158)
 propertyConfirmHint.ZIndex = 32
 
-local propertyAcceptBtn = makeButton(propertyConfirmCard, "Accept", UDim2.fromOffset(132, 36), UDim2.fromOffset(16, 198), acceptDestructiveAction)
+local propertyAcceptBtn = makeColumnButton(propertyConfirmCard, "Accept", 0, 198, 36, acceptDestructiveAction)
 propertyAcceptBtn.ZIndex = 32
-local propertyDeclineBtn = makeButton(propertyConfirmCard, "Decline", UDim2.fromOffset(132, 36), UDim2.fromOffset(160, 198), declineDestructiveAction)
+local propertyDeclineBtn = makeColumnButton(propertyConfirmCard, "Decline", 1, 198, 36, declineDestructiveAction)
 setButtonStyle(propertyDeclineBtn, "secondary")
 propertyDeclineBtn.ZIndex = 32
 end
@@ -1427,7 +1428,7 @@ state.ui.diffOverlay.Visible = false
 state.ui.diffOverlay.ZIndex = 40
 safeSetParent(state.ui.diffOverlay, root, "UI diff overlay parent")
 
-local diffCard = makeCard(state.ui.diffOverlay, UDim2.new(1, -48, 0, 400), UDim2.fromOffset(24, 80))
+local diffCard = makeCard(state.ui.diffOverlay, UDim2.new(1, -32, 0, 400), UDim2.new(0, 16, 0.5, -200))
 diffCard.ZIndex = 41
 
 local diffTitle = makeTextLabel(diffCard, "Review Changes", UDim2.new(1, -32, 0, 28), UDim2.fromOffset(16, 16), 20)
@@ -1463,10 +1464,10 @@ local diffListLayout = Instance.new("UIListLayout")
 diffListLayout.Padding = UDim.new(0, 4)
 safeSetParent(diffListLayout, state.ui.diffList, "UI diff list layout parent")
 
-state.ui.diffConfirmBtn = makeButton(diffCard, "Confirm", UDim2.fromOffset(132, 36), UDim2.fromOffset(16, 348), function() end) -- Connected later
+state.ui.diffConfirmBtn = makeColumnButton(diffCard, "Confirm", 0, 348, 36, function() end) -- Connected later
 state.ui.diffConfirmBtn.ZIndex = 42
 
-local diffCancelBtn = makeButton(diffCard, "Cancel", UDim2.fromOffset(132, 36), UDim2.fromOffset(160, 348), cancelDiff)
+local diffCancelBtn = makeColumnButton(diffCard, "Cancel", 1, 348, 36, cancelDiff)
 setButtonStyle(diffCancelBtn, "secondary")
 diffCancelBtn.ZIndex = 42
 end

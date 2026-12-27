@@ -7,3 +7,8 @@
 
 - Novos testes simulam uma inicialização de 60 segundos, porta ocupada, reconexão com alterações locais e clientes de versões anteriores.
 - A sincronização é verificada com até 2.048 scripts, incluindo medições de leitura e cálculo de hash. Outros testes conferem renomeações, exclusões, blacklist e preservação de arquivos de Models.
+
+### Interface do Roblox Studio
+
+- Os botões de conexão, sincronização, ferramentas avançadas e confirmação agora acompanham a largura do painel. As páginas têm rolagem vertical para manter os controles acessíveis em janelas baixas.
+- Os seletores de serviços e pastas do Place Setup atualizam o próprio botão após o clique.
