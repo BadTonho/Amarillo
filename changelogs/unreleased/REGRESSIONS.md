@@ -33,6 +33,13 @@ O tratamento de eventos em `onWorkspaceFileChanged()` descartava globalmente qua
 - `tests/regression/synchronization/event-suppression.test.ts` e `tests/daemon-sync.test.ts` validam supressão de eco no caminho/conteúdo escrito, criação de arquivo independente na janela de 1,5 s, edição humana no mesmo caminho, eventos em projetos distintos durante escrita ativa, reavaliação pós-escrita e recriação após exclusão.
 - Limitação conhecida: se uma edição humana gravar conteúdo idêntico ao último escrito pelo Studio dentro da janela de 1,5 s, o evento continua tratado como eco (comportamento intencional para evitar ciclos Studio ↔ disco).
 
+## Leituras duplicadas na indexação inicial do histórico
+
+`refreshActivityKnownFiles()` percorria todos os projetos e mounts sem deduplicar caminhos, relendo e recalculando hash dos mesmos arquivos compartilhados para cada projeto derivado antes de abrir a porta HTTP. A indexação agora deduplica raízes de mount (incluindo diretórios aninhados) e caminhos normalizados antes de ler o conteúdo em disco, registrando também a duração em `activity_index.refresh.duration`.
+
+- `tests/regression/synchronization/activity-indexing.test.ts` monta um projeto base e três derivados compartilhando 64 scripts e comprova exatamente 1 leitura por arquivo único.
+- Limitação conhecida: a indexação continua síncrona durante `refreshWorkspace()`; a migração para indexação incremental assíncrona pode ser avaliada caso workspaces muito grandes ainda apresentem latência relevante.
+
 ## Histórico sempre visível na barra lateral
 
 O painel exibia as prévias a cada atualização. O botão agora controla a consulta e a exibição dos detalhes. O teste `tests/regression/extension/history.test.ts` cobre a abertura, o fechamento, a atualização da barra e respostas atrasadas.

@@ -1856,20 +1856,58 @@ class PluginRobloxApp {
   }
 
   refreshActivityKnownFiles() {
+    const perfStartedAt = performance.now();
     this.activityKnownFiles.clear();
     this.activityFileState.clear();
     this.activityFileStateTextBytes = 0;
+
+    const mountPathsByKey = new Map<string, string>();
     for (const project of this.allProjects) {
       for (const mount of project.mounts || []) {
-        for (const filePath of collectFilesRecursive(mount.absolutePath)) {
-          const normalized = normalizeFsPath(filePath);
-          this.activityKnownFiles.add(normalized);
-          const info = getFileInfo(normalized, { includeText: true });
-          if (info?.hash) {
-            this.setActivityFileState(normalized, info);
-          }
+        if (!mount?.absolutePath) {
+          continue;
+        }
+        const normalizedMount = normalizeFsPath(mount.absolutePath).replace(/\/+$/, "");
+        const key = this.diskWriteSuppressionKey(normalizedMount);
+        if (!mountPathsByKey.has(key)) {
+          mountPathsByKey.set(key, normalizedMount);
         }
       }
+    }
+
+    // Sort shortest paths first so nested mount roots do not re-walk already covered directories.
+    const uniqueMountPaths = Array.from(mountPathsByKey.values()).sort((a, b) => a.length - b.length);
+    const rootsToWalk: string[] = [];
+    for (const candidate of uniqueMountPaths) {
+      const candidateKey = this.diskWriteSuppressionKey(candidate);
+      const alreadyCovered = rootsToWalk.some((root) => {
+        const rootKey = this.diskWriteSuppressionKey(root);
+        return candidateKey === rootKey || candidateKey.startsWith(`${rootKey}/`);
+      });
+      if (!alreadyCovered) {
+        rootsToWalk.push(candidate);
+      }
+    }
+
+    const seenFileKeys = new Set<string>();
+    for (const rootPath of rootsToWalk) {
+      for (const filePath of collectFilesRecursive(rootPath)) {
+        const normalized = normalizeFsPath(filePath);
+        const fileKey = this.diskWriteSuppressionKey(normalized);
+        if (seenFileKeys.has(fileKey)) {
+          continue;
+        }
+        seenFileKeys.add(fileKey);
+        this.activityKnownFiles.add(normalized);
+        const info = getFileInfo(normalized, { includeText: true });
+        if (info?.hash) {
+          this.setActivityFileState(normalized, info);
+        }
+      }
+    }
+
+    if (typeof this.recordPerformance === "function") {
+      this.recordPerformance("activity_index.refresh.duration", performance.now() - perfStartedAt);
     }
   }
 

@@ -4,6 +4,7 @@
 - Encerrar uma sessão (`/session/close`) agora aguarda o término da gravação pendente em disco antes de remover a sessão, com limite de tempo e resposta explícita de erro em caso de falha ou timeout. O estado da sessão e a resposta de `/studio/snapshot` agora diferenciam recebimento e persistência.
 - Encerramento de sessão, reconexão e troca de janela do Studio agora rejeitam imediatamente promessas de comandos pendentes (`pendingResponses`) em vez de deixá-las presas sem resposta.
 - A supressão de eventos do watcher após gravações vindas do Studio agora é restrita ao caminho e conteúdo efetivamente escritos pelo daemon, com reavaliação de eventos concorrentes ao término da gravação, evitando descartar arquivos independentes, outros projetos ou edições humanas no mesmo arquivo.
+- A indexação inicial de arquivos do histórico (`refreshActivityKnownFiles`) agora deduplica pastas de mount e caminhos normalizados antes de ler o disco, evitando leituras repetidas em workspaces com projeto base e derivados.
 
 ### Inicialização da ponte
 
