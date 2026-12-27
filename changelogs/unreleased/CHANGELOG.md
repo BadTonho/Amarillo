@@ -1,3 +1,7 @@
+### Confiabilidade da sincronização
+
+- A fila de gravação de snapshots do Studio agora captura uma revisão imutável por escrita, preserva revisões recebidas durante uma gravação em andamento e confirma apenas o hash efetivamente persistido em disco.
+
 ### Inicialização da ponte
 
 - A extensão aguarda até 90 segundos pela resposta do serviço local, inclusive quando o processo já existe, e verifica o projeto e a autenticação antes de solicitar a conexão ao Studio.

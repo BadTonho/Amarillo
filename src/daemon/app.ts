@@ -642,6 +642,7 @@ function createSyncState() {
     lastFailure: null,
     lastExpectedHash: null,
     lastObservedHash: null,
+    lastPersistedHash: null,
     degradedReason: null
   };
 }
@@ -3378,6 +3379,9 @@ class PluginRobloxApp {
         ? `Sync paused: ${sync.degradedReason}`
         : "Sync paused. Run a manual resync before continuing.";
     }
+    if (this.pendingStudioWrites?.has(session.id)) {
+      return "Studio snapshot received; persisting changes to disk.";
+    }
     if (session.pendingCommands.length > 0 || session.inFlightCommands.size > 0) {
       return "Sync command pending confirmation from Studio.";
     }
@@ -4157,7 +4161,8 @@ class PluginRobloxApp {
     this.cacheStudioSnapshot(session, filteredSnapshot, reason, snapshotInfo);
     this.ensureSessionSyncState(session).lastObservedHash = nextHash;
 
-    if (!hashChanged && !rawHashChanged && reason !== "manual" && reason !== INITIAL_STUDIO_SYNC_REASON) {
+    const retryAfterDiskFailure = Boolean(session.lastDiskWriteFailedHash && session.lastDiskWriteFailedHash === nextHash);
+    if (!hashChanged && !rawHashChanged && !retryAfterDiskFailure && reason !== "manual" && reason !== INITIAL_STUDIO_SYNC_REASON) {
       logSync("disk_write_skipped", {
         sessionId,
         reason: "snapshot_unchanged",
@@ -4419,12 +4424,15 @@ class PluginRobloxApp {
       studioContactAgeMs: contact.ageMs,
       studioContactMessage: contact.message,
       lastAppliedAt: session.lastAppliedAt,
+      diskWritePending: Boolean(this.pendingStudioWrites?.has(session.id)),
       pendingCommands: session.pendingCommands.length,
       inFlightCommands: session.inFlightCommands.size,
       syncState: sync.state,
       syncMessage: this.syncMessage(session),
       lastAckAt: sync.lastAckAt,
       lastVerifiedAt: sync.lastVerifiedAt,
+      lastObservedHash: sync.lastObservedHash || null,
+      lastPersistedHash: sync.lastPersistedHash || null,
       lastSyncError: sync.state === "degraded" ? (sync.degradedReason || sync.lastFailure?.message || null) : null,
       requiresManualResync: sync.state === "degraded",
       lastCommandError: this.activeLastCommandError(session),

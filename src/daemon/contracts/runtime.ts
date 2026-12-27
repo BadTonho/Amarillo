@@ -84,6 +84,7 @@ export interface SyncState {
   lastFailure: Record<string, unknown> | null;
   lastExpectedHash: string | null;
   lastObservedHash: string | null;
+  lastPersistedHash?: string | null;
   degradedReason: string | null;
 }
 
@@ -110,6 +111,16 @@ export interface CommandDeferred {
   timeout?: NodeJS.Timeout;
 }
 
+export interface StudioWriteRevision {
+  reason: string;
+  snapshot: StudioSnapshot | null;
+  snapshotHash: string | null;
+  writeNow: boolean;
+  queuedAt: number;
+  updatedAt: number;
+  revision: number;
+}
+
 export interface PendingStudioWrite {
   sessionId: string;
   reason: string;
@@ -118,6 +129,11 @@ export interface PendingStudioWrite {
   updatedAt: number;
   timer: NodeJS.Timeout | null;
   running: boolean;
+  revision?: number;
+  currentRevision?: StudioWriteRevision | null;
+  activeRevision?: StudioWriteRevision | null;
+  nextRevision?: StudioWriteRevision | null;
+  lastError?: Error | null;
   promise: Promise<void>;
   resolve: () => void;
 }
