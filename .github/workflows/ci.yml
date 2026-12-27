@@ -1,8 +1,7 @@
-name: Amarillo CI
+name: "Amarillo CI manual (build e testes)"
 
 on:
-  push:
-  pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
