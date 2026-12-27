@@ -22,6 +22,7 @@ const extensionFiles = [
   "updates.js",
   "api-types.js",
   "bridge-state.js",
+  "plugin-install.js",
   "codex-mcp.js",
   "mcp-config.js",
   "project-bootstrap.js",

@@ -21,7 +21,7 @@ function fixture(version = "1.2.4", publisher = "TonhoStudios") {
   return { bytes, release };
 }
 
-function setup(t: TestContext, options = {}, answers: string[] = []) {
+function setup(t: TestContext, options: Record<string, unknown> = {}, answers: string[] = []) {
   const storage = fs.mkdtempSync(path.join(os.tmpdir(), "amarillo-updates-"));
   const state = new Map();
   const requests: string[] = [], messages: string[] = [], errors: string[] = [], commands: string[] = [];
@@ -77,13 +77,15 @@ function setup(t: TestContext, options = {}, answers: string[] = []) {
     globalStorageUri: { fsPath: storage },
     globalState: { get: (k, fallback) => state.get(k) ?? fallback, update: (k, v) => state.set(k, v) }
   };
-  const service = registerUpdates(api, context, () => {}, () => 3, server.fetch);
+  const service = registerUpdates(api, context, () => {}, () => 3, (url) => server.fetch(url));
   t.after(() => {
     service.dispose();
     fs.rmSync(storage, { recursive: true, force: true });
   });
   return { requests, messages, errors, commands, docs, storage, server, manual, tick: service.checkInBackground,
-    advance: hours => { clock += hours * 3600000; } };
+    options,
+    advance: hours => { clock += hours * 3600000; },
+    advanceMinutes: minutes => { clock += minutes * 60000; } };
 }
 
 test("update settings are application-only and never install by default", () => {
@@ -155,4 +157,86 @@ test("unexpected redirects and tampered downloads never reach the installer", as
   assert.match(h.errors[1], /SHA-256/);
   assert.deepEqual(h.commands, []);
   assert.deepEqual(fs.readdirSync(h.storage), []);
+});
+
+test("transient network failures retry with progressive backoff and recover without waiting six hours", async t => {
+  const h = setup(t, {}, ["Later"]);
+  let online = false;
+  const baseFetch = h.server.fetch;
+  h.server.fetch = async (url) => {
+    h.requests.push(String(url));
+    if (!online) {
+      throw new Error("getaddrinfo ENOTFOUND api.github.com");
+    }
+    // Undo duplicate push since baseFetch pushes url too
+    h.requests.pop();
+    return baseFetch(url);
+  };
+
+  // Attempt 1 fails -> schedules 5m backoff (not 6h).
+  await h.tick();
+  assert.equal(h.requests.length, 1);
+
+  h.advanceMinutes(4);
+  await h.tick();
+  assert.equal(h.requests.length, 1);
+
+  // At +5m, attempt 2 runs and still fails -> schedules 15m backoff.
+  h.advanceMinutes(1);
+  await h.tick();
+  assert.equal(h.requests.length, 2);
+
+  h.advanceMinutes(14);
+  await h.tick();
+  assert.equal(h.requests.length, 2);
+
+  // Network recovers; at +15m, attempt 3 succeeds and downloads release + VSIX.
+  online = true;
+  h.advanceMinutes(1);
+  await h.tick();
+  assert.equal(h.requests.length, 5); // 2 failed list calls + 1 list + 2 download (redirect)
+
+  // After success, the full 6-hour interval is respected.
+  h.advance(5);
+  await h.tick();
+  assert.equal(h.requests.length, 5);
+  h.advance(1);
+  await h.tick();
+  assert.equal(h.requests.length, 6);
+});
+
+test("rate-limited API responses respect Retry-After and disabling updates halts pending retries", async t => {
+  const h = setup(t, {}, ["Later"]);
+  let rateLimited = true;
+  const baseFetch = h.server.fetch;
+  h.server.fetch = async (url) => {
+    if (rateLimited) {
+      h.requests.push(String(url));
+      return new Response("rate limit", {
+        status: 429,
+        headers: { "Retry-After": "1800" }
+      });
+    }
+    return baseFetch(url);
+  };
+
+  await h.tick();
+  assert.equal(h.requests.length, 1);
+
+  // 29 minutes later: still within Retry-After (30m)
+  h.advanceMinutes(29);
+  await h.tick();
+  assert.equal(h.requests.length, 1);
+
+  // User disables automatic updates before Retry-After expires: must NOT retry.
+  h.options.enabled = false;
+  rateLimited = false;
+  h.advanceMinutes(5);
+  await h.tick();
+  assert.equal(h.requests.length, 1);
+
+  // Re-enabling updates allows the due retry to proceed.
+  h.options.enabled = true;
+  await h.tick();
+  assert.equal(h.requests.length, 4);
 });

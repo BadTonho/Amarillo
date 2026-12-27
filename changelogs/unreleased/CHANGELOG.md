@@ -26,6 +26,12 @@
 - A extensão consulta as releases públicas a cada seis horas enquanto está ativa e baixa uma versão estável mais recente. A instalação pede confirmação por padrão.
 - O comando `Amarillo: Check for Updates` permite verificar agora, ler as novidades, instalar ou adiar. O recarregamento da janela é sempre opcional.
 - O atualizador confere o tamanho, o SHA-256, o publicador, o nome e a versão do pacote. As preferências de atualização são do usuário e não podem ser alteradas por um projeto.
+- Falhas transitórias de rede nas consultas automáticas agora usam backoff progressivo (5 min a 2 h) em vez de aguardar seis horas, respeitando `Retry-After`/`X-RateLimit-Reset` da API do GitHub e a preferência `amarillo.updates.enabled`.
+
+### Instalação do plugin do Roblox Studio
+
+- A opção `amarillo.autoInstallPlugin` agora é verificada de forma centralizada tanto na ativação quanto ao iniciar a ponte (`Start Bridge`).
+- Versões mais recentes de `Amarillo.lua` já instaladas no Studio não são mais sobrescritas silenciosamente; retroceder de versão exige confirmação explícita no comando manual de instalação.
 
 ### Histórico de sincronização
 

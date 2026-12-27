@@ -35,6 +35,7 @@ const {
   renderSidebarFatalHtml
 } = require("./sidebar");
 const { bridgeState } = require("./bridge-state");
+const { decidePluginInstallAction } = require("./plugin-install");
 const { registerUpdates } = require("./updates");
 
 let outputChannel = null;
@@ -1387,20 +1388,65 @@ function resolveRobloxPluginInstallPaths(context) {
   return { pluginsDir, sourcePath, targetPath };
 }
 
-async function copyBundledRobloxPlugin(context, options: { force?: boolean } = {}) {
+function isAutoInstallPluginEnabled() {
+  return vscode.workspace.getConfiguration("amarillo").get("autoInstallPlugin", true) !== false;
+}
+
+async function copyBundledRobloxPlugin(
+  context,
+  options: {
+    force?: boolean;
+    explicit?: boolean;
+    allowDowngrade?: boolean;
+    confirmDowngrade?: (info: { sourceVersion: string; installedVersion: string; targetPath: string }) => Promise<boolean>;
+  } = {}
+) {
   const { pluginsDir, sourcePath, targetPath } = resolveRobloxPluginInstallPaths(context);
   await ensurePathExists(sourcePath, "Plugin Amarillo");
   const sourceVersion = await readRobloxPluginVersion(sourcePath);
   const targetExists = syncFs.existsSync(targetPath);
-  if (!options.force && targetExists && await filesMatch(sourcePath, targetPath)) {
+  const installedVersion = targetExists ? await readRobloxPluginVersion(targetPath) : null;
+  const filesEqual = targetExists ? await filesMatch(sourcePath, targetPath) : false;
+
+  const decision = decidePluginInstallAction({
+    autoInstallEnabled: isAutoInstallPluginEnabled(),
+    explicit: options.explicit === true || options.force === true,
+    allowDowngrade: options.allowDowngrade === true,
+    targetExists,
+    filesEqual,
+    sourceVersion,
+    installedVersion
+  });
+
+  if (decision.action === "skip") {
     return {
       ok: true,
-      status: "up_to_date",
+      status: decision.status,
       sourcePath,
       targetPath,
       sourceVersion,
-      installedVersion: await readRobloxPluginVersion(targetPath)
+      installedVersion
     };
+  }
+
+  if (decision.action === "confirm_downgrade") {
+    const confirmed = options.confirmDowngrade
+      ? await options.confirmDowngrade({
+        sourceVersion: decision.sourceVersion,
+        installedVersion: decision.installedVersion,
+        targetPath
+      })
+      : false;
+    if (!confirmed) {
+      return {
+        ok: true,
+        status: "skipped_newer",
+        sourcePath,
+        targetPath,
+        sourceVersion,
+        installedVersion
+      };
+    }
   }
 
   await fs.mkdir(pluginsDir, { recursive: true });
@@ -1408,9 +1454,9 @@ async function copyBundledRobloxPlugin(context, options: { force?: boolean } = {
   if (!await filesMatch(sourcePath, targetPath)) {
     throw new Error(`Plugin copy verification failed at: ${targetPath}`);
   }
-  const installedVersion = await readRobloxPluginVersion(targetPath);
-  if (sourceVersion && installedVersion !== sourceVersion) {
-    throw new Error(`Plugin version verification failed: expected ${sourceVersion}, installed ${installedVersion || "unknown"}.`);
+  const verifiedVersion = await readRobloxPluginVersion(targetPath);
+  if (sourceVersion && verifiedVersion !== sourceVersion) {
+    throw new Error(`Plugin version verification failed: expected ${sourceVersion}, installed ${verifiedVersion || "unknown"}.`);
   }
   return {
     ok: true,
@@ -1418,7 +1464,7 @@ async function copyBundledRobloxPlugin(context, options: { force?: boolean } = {
     sourcePath,
     targetPath,
     sourceVersion,
-    installedVersion
+    installedVersion: verifiedVersion
   };
 }
 
@@ -2235,7 +2281,25 @@ function scheduleExistingWorkspaceSourcemapOnActivate(context) {
 }
 
 async function installRobloxPlugin(context) {
-  const result = await copyBundledRobloxPlugin(context, { force: true });
+  const result = await copyBundledRobloxPlugin(context, {
+    force: true,
+    explicit: true,
+    confirmDowngrade: async ({ sourceVersion, installedVersion, targetPath }) => {
+      const choice = await vscode.window.showWarningMessage(
+        `Roblox Studio already has a newer Amarillo plugin (v${installedVersion}) at ${targetPath}. Replace it with bundled v${sourceVersion}?`,
+        { modal: true },
+        "Replace Plugin"
+      );
+      return choice === "Replace Plugin";
+    }
+  });
+  if (result.status === "skipped_newer") {
+    log(`Plugin install skipped: installed version ${result.installedVersion} is newer than bundled ${result.sourceVersion}.`);
+    vscode.window.showInformationMessage(
+      `Kept newer Amarillo plugin v${result.installedVersion} at ${result.targetPath}.`
+    );
+    return;
+  }
   log(`Plugin copiado para ${result.targetPath} (source: ${result.sourcePath}, version: ${result.installedVersion || "unknown"})`);
   refreshSidebar();
   let activeSession = null;
@@ -3378,10 +3442,21 @@ async function executeCodeInStudio() {
 
 // ===== Silent plugin install on activation =====
 async function silentPluginInstall(context) {
+  if (!isAutoInstallPluginEnabled()) {
+    log("Plugin Amarillo auto-install: skipped (amarillo.autoInstallPlugin is disabled).");
+    return {
+      ok: true,
+      status: "disabled"
+    };
+  }
   try {
-    const result = await copyBundledRobloxPlugin(context);
-    if (result.status === "up_to_date") {
-      log(`Plugin Amarillo auto-install: up_to_date at ${result.targetPath}`);
+    const result = await copyBundledRobloxPlugin(context, { explicit: false });
+    if (result.status === "up_to_date" || result.status === "disabled") {
+      log(`Plugin Amarillo auto-install: ${result.status} at ${result.targetPath || "default"}`);
+      return result;
+    }
+    if (result.status === "skipped_newer") {
+      log(`Plugin Amarillo auto-install: skipped downgrade (installed v${result.installedVersion} > bundled v${result.sourceVersion}) at ${result.targetPath}`);
       return result;
     }
     log(`Plugin Amarillo auto-install: ${result.status} at ${result.targetPath} (source: ${result.sourcePath}, version: ${result.installedVersion || "unknown"})`);
@@ -3706,11 +3781,7 @@ function activate(context) {
 
   // ===== Plugin auto-install on activation =====
   void repairExistingWorkspaceMcpOnActivate(context);
-
-  const autoInstall = vscode.workspace.getConfiguration("amarillo").get("autoInstallPlugin", true);
-  if (autoInstall) {
-    void silentPluginInstall(context);
-  }
+  void silentPluginInstall(context);
 
   // ===== Session restore on activation =====
   const autoConnect = vscode.workspace.getConfiguration("amarillo").get("autoConnect", false);

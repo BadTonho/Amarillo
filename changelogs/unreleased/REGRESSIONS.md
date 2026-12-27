@@ -40,6 +40,20 @@ O tratamento de eventos em `onWorkspaceFileChanged()` descartava globalmente qua
 - `tests/regression/synchronization/activity-indexing.test.ts` monta um projeto base e três derivados compartilhando 64 scripts e comprova exatamente 1 leitura por arquivo único.
 - Limitação conhecida: a indexação continua síncrona durante `refreshWorkspace()`; a migração para indexação incremental assíncrona pode ser avaliada caso workspaces muito grandes ainda apresentem latência relevante.
 
+## Atualizador aguardava seis horas após falha transitória de rede
+
+`registerUpdates()` gravava `amarillo.lastUpdateCheck` antes do download da lista de releases, fazendo com que uma falha de rede na inicialização bloqueasse novas consultas automáticas por seis horas. A gravação da última consulta concluída agora ocorre somente após sucesso, enquanto falhas transitórias usam um estado separado (`amarillo.updateRetry`) com backoff progressivo (5, 15, 30, 60 e 120 minutos), respeito a `Retry-After`/`X-RateLimit-Reset` e verificação contínua de `amarillo.updates.enabled`.
+
+- `tests/regression/extension/updates.test.ts` simula queda de rede com recuperação, respostas `429` com `Retry-After` e desativação de consultas automáticas durante tentativas pendentes.
+- Limitação conhecida: os testes usam relógio e `fetch` simulados; políticas de proxy corporativo continuam dependendo do ambiente de rede do VS Code.
+
+## Instalação automática do plugin ignorava autoInstallPlugin ao iniciar a ponte e permitia downgrade silencioso
+
+`runBridgeStart()` chamava `silentPluginInstall()` sem verificar `amarillo.autoInstallPlugin`, e `copyBundledRobloxPlugin()` sobrescrevia qualquer `Amarillo.lua` diferente sem comparar versões. A decisão foi centralizada em `vscode-extension-src/plugin-install.ts` e `silentPluginInstall()`, respeitando `autoInstallPlugin` em todos os fluxos automáticos e exigindo confirmação explícita antes de retroceder uma versão mais nova já instalada.
+
+- `tests/regression/extension/plugin-install.test.ts` valida desativação por `autoInstallPlugin`, atualização de versão antiga, bloqueio automático de downgrade e confirmação explícita no comando manual.
+- Limitação conhecida: a comparação de versões depende da declaração `local PLUGIN_VERSION = "X.Y.Z"` no arquivo `Amarillo.lua`.
+
 ## Histórico sempre visível na barra lateral
 
 O painel exibia as prévias a cada atualização. O botão agora controla a consulta e a exibição dos detalhes. O teste `tests/regression/extension/history.test.ts` cobre a abertura, o fechamento, a atualização da barra e respostas atrasadas.

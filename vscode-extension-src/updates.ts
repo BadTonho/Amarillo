@@ -7,6 +7,9 @@ const repo = "BadTonho/Amarillo";
 const listUrl = `https://api.github.com/repos/${repo}/releases?per_page=30`;
 const versionPattern = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 const maxPackage = 32 * 1024 * 1024;
+const retryBackoffMinutes = [5, 15, 30, 60, 120];
+const maxRateLimitWaitMs = 24 * 3600000;
+const defaultRateLimitWaitMs = 60 * 60000;
 const compare = (a: string, b: string) => a.localeCompare(b, "en", { numeric: true });
 
 interface Update {
@@ -16,6 +19,59 @@ interface Update {
   url: string;
   digest: string;
   size: number;
+}
+
+interface RetryState {
+  failures: number;
+  lastAttemptAt: number;
+  nextAttemptAt: number;
+}
+
+interface DownloadError extends Error {
+  status?: number;
+  retryAfterMs?: number;
+}
+
+function parseRetryAfterMs(headers: Headers | undefined, status: number, now: number): number | undefined {
+  if (!headers || (status !== 403 && status !== 429)) {
+    return undefined;
+  }
+  const retryAfter = headers.get("retry-after");
+  if (retryAfter) {
+    const seconds = Number(retryAfter);
+    if (Number.isFinite(seconds) && seconds > 0) {
+      return Math.min(maxRateLimitWaitMs, Math.ceil(seconds * 1000));
+    }
+    const parsedDate = Date.parse(retryAfter);
+    if (Number.isFinite(parsedDate) && parsedDate > now) {
+      return Math.min(maxRateLimitWaitMs, parsedDate - now);
+    }
+  }
+  const rateLimitRemaining = headers.get("x-ratelimit-remaining");
+  const rateLimitReset = headers.get("x-ratelimit-reset");
+  if ((status === 429 || rateLimitRemaining === "0") && rateLimitReset) {
+    const resetEpochSeconds = Number(rateLimitReset);
+    if (Number.isFinite(resetEpochSeconds)) {
+      const waitMs = resetEpochSeconds * 1000 - now;
+      if (waitMs > 0) {
+        return Math.min(maxRateLimitWaitMs, waitMs);
+      }
+    }
+  }
+  if (status === 429 || rateLimitRemaining === "0") {
+    return defaultRateLimitWaitMs;
+  }
+  return undefined;
+}
+
+function computeRetryDelayMs(failures: number, intervalMs: number, error: unknown): number {
+  const stepMinutes = retryBackoffMinutes[Math.min(Math.max(failures - 1, 0), retryBackoffMinutes.length - 1)];
+  const transientDelayMs = Math.min(intervalMs, stepMinutes * 60000);
+  const retryAfterMs = (error as DownloadError | undefined)?.retryAfterMs;
+  if (typeof retryAfterMs === "number" && Number.isFinite(retryAfterMs) && retryAfterMs > 0) {
+    return Math.max(transientDelayMs, Math.min(maxRateLimitWaitMs, retryAfterMs));
+  }
+  return transientDelayMs;
 }
 
 export function selectUpdate(releases, current: string, includePrereleases: boolean): Update | undefined {
@@ -76,7 +132,12 @@ async function download(url: string, limit: number, signal: AbortSignal, request
           target.origin !== "https://objects.githubusercontent.com") throw new Error("Unexpected VSIX redirect.");
       response = await request(target, options);
     }
-    if (!response.ok || !response.body) throw new Error(`GitHub returned HTTP ${response.status}.`);
+    if (!response.ok || !response.body) {
+      const error = new Error(`GitHub returned HTTP ${response.status}.`) as DownloadError;
+      error.status = response.status;
+      error.retryAfterMs = parseRetryAfterMs(response.headers, response.status, Date.now());
+      throw error;
+    }
     const chunks: Buffer[] = [];
     let size = 0;
     const reader = response.body.getReader();
@@ -139,15 +200,49 @@ export function registerUpdates(vscode, context, log, notificationLevel, request
     }
     const settings = config();
     const beta = settings.get("includePrereleases", false);
+    const intervalHours = Math.max(1, Number(settings.get("intervalHours", 6)) || 6);
+    const intervalMs = intervalHours * 3600000;
     const key = `amarillo.lastUpdateCheck.${current}.${beta}`;
+    const retryKey = `amarillo.updateRetry.${current}.${beta}`;
+    const retryState = context.globalState.get(retryKey, undefined) as RetryState | undefined;
+    const now = Date.now();
     if (!manual) {
       if (!settings.get("enabled", true)) return;
-      const elapsed = Date.now() - context.globalState.get(key, 0);
-      if (elapsed >= 0 && elapsed < settings.get("intervalHours", 6) * 3600000) return;
+      const lastCompleted = Number(context.globalState.get(key, 0)) || 0;
+      if (lastCompleted > 0) {
+        const elapsed = now - lastCompleted;
+        if (elapsed >= 0 && elapsed < intervalMs) return;
+      }
+      if (retryState && typeof retryState.nextAttemptAt === "number" && now < retryState.nextAttemptAt) {
+        return;
+      }
     }
+
+    let update: Update | undefined;
+    let bytes: Buffer | undefined;
+    try {
+      const json = await download(listUrl, 4 * 1024 * 1024, stop.signal, request);
+      update = selectUpdate(JSON.parse(json.toString("utf8")), current, beta);
+      if (update && settings.get("autoDownload", true)) {
+        bytes = await getPackage(update);
+      }
+    } catch (error) {
+      if (!stop.signal.aborted && !manual) {
+        const failures = (retryState?.failures || 0) + 1;
+        const attemptAt = Date.now();
+        const delayMs = computeRetryDelayMs(failures, intervalMs, error);
+        await context.globalState.update(retryKey, {
+          failures,
+          lastAttemptAt: attemptAt,
+          nextAttemptAt: attemptAt + delayMs
+        });
+      }
+      throw error;
+    }
+
     await context.globalState.update(key, Date.now());
-    const json = await download(listUrl, 4 * 1024 * 1024, stop.signal, request);
-    const update = selectUpdate(JSON.parse(json.toString("utf8")), current, beta);
+    await context.globalState.update(retryKey, undefined);
+
     if (!update) {
       if (manual) await vscode.window.showInformationMessage(`Amarillo v${current} is up to date.`);
       return;
@@ -157,7 +252,6 @@ export function registerUpdates(vscode, context, log, notificationLevel, request
     if (!allowed()) return;
     const notify = () => manual || (config().get("notify", true) && notificationLevel() >= 3);
     log(`Amarillo v${update.version} available on GitHub.`);
-    let bytes = settings.get("autoDownload", true) ? await getPackage(update) : undefined;
     if (!allowed()) return;
     const automatic = !manual && bytes && config().get("autoDownload", true) && config().get("autoInstall", false);
     if (!automatic) {
