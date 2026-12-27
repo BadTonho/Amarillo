@@ -15,6 +15,42 @@ function fakeProcess() {
   };
 }
 
+test("concurrent starts share one attempt and a failed start can be retried", async () => {
+  const state = new BridgeStateMachine();
+  let calls = 0;
+  const start = async () => {
+    if (++calls === 1) throw new Error("startup failed");
+  };
+  const pending = state.startOnce(start);
+  assert.equal(state.startInProgress, true);
+  assert.equal(state.startOnce(start), pending);
+  await assert.rejects(pending, /startup failed/);
+  assert.equal(state.startInProgress, false);
+  await state.startOnce(start);
+  assert.equal(calls, 2);
+});
+
+test("a live daemon can refuse connections before becoming ready", async () => {
+  const state = new BridgeStateMachine();
+  state.attachProcess(fakeProcess());
+  let attempts = 0;
+  const result = await state.waitForHealth(async () => {
+    if (++attempts === 1) throw new Error("ECONNREFUSED");
+    return { ok: attempts === 3 };
+  }, 2000, 1);
+  assert.equal(result.ok, true);
+  assert.equal(attempts, 3);
+});
+
+test("startup stops waiting when the original process exits", async () => {
+  const state = new BridgeStateMachine();
+  state.attachProcess(fakeProcess());
+  await assert.rejects(state.waitForHealth(async () => {
+    state.killProcess();
+    return { ok: true };
+  }, 2000, 1), /stopped during startup/);
+});
+
 test("BridgeStateMachine owns daemon process lifecycle", () => {
   const state = new BridgeStateMachine();
   const proc = fakeProcess();

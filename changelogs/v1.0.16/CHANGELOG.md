@@ -1,0 +1,3 @@
+- Implements the **Daemon Shielding System** to prevent connection hijacking and port competition.
+- Improves MCP server configuration and stability.
+- Solves synchronization loss that occurred when moving folders within VS Code.

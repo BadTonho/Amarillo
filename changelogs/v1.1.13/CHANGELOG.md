@@ -1,0 +1,1 @@
+- Optimizes script document handling during rapid editor updates.

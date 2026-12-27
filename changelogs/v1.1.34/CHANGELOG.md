@@ -1,0 +1,2 @@
+- Implements **Sync Mount Validation** to prevent accidental data loss during destructive operations by validating targets before synchronization is applied.
+- Enhances documentation and updates installation instructions for Amarillo bridge features.

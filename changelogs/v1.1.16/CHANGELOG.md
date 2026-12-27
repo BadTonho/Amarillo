@@ -1,0 +1,1 @@
+- Upgrades version checks and synchronizes core package manifests.

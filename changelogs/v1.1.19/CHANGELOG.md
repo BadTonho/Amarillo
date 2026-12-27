@@ -1,0 +1,1 @@
+- Enhances project tree validation checks to prevent malformed schemas from reaching the bridge.

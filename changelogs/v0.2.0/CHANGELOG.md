@@ -1,0 +1,2 @@
+- Adds a dedicated icon to the VS Code activity bar.
+- Adds an `Amarillo` panel with bridge status and quick actions.

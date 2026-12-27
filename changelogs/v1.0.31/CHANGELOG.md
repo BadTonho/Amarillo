@@ -1,0 +1,2 @@
+- Upgrades Codex MCP integration, workspace project discovery, and portable bootstrap script.
+- Updates documentation and installation guide for easy user onboarding.

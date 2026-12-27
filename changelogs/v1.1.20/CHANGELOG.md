@@ -1,0 +1,1 @@
+- Bumps version metadata and refines plugin-side workspace settings.

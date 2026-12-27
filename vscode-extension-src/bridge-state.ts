@@ -23,6 +23,42 @@ class BridgeStateMachine {
   // Core daemon state
   private _daemonState: DaemonState = "stopped";
   private _daemonProcess: any = null;
+  private pendingStart: Promise<void> | null = null;
+
+  startOnce(start: () => Promise<void>): Promise<void> {
+    if (!this.pendingStart) {
+      this.pendingStart = Promise.resolve().then(start).finally(() => {
+        this.pendingStart = null;
+      });
+    }
+    return this.pendingStart;
+  }
+
+  get startInProgress(): boolean {
+    return this.pendingStart !== null;
+  }
+
+  async waitForHealth<T extends { ok?: boolean }>(probe: () => Promise<T>, timeoutMs = 90000, intervalMs = 500): Promise<T> {
+    const proc = this.daemonProcess;
+    const deadline = Date.now() + timeoutMs;
+    let reason = "No healthy response";
+    while (Date.now() < deadline) {
+      if (!this.hasLiveProcess || this.daemonProcess !== proc) {
+        throw new Error("Amarillo stopped during startup. Check the Amarillo output for details.");
+      }
+      try {
+        const health = await probe();
+        if (health?.ok && this.hasLiveProcess && this.daemonProcess === proc) {
+          return health;
+        }
+        reason = "Daemon is not ready";
+      } catch (error) {
+        reason = error.message;
+      }
+      await new Promise(resolve => setTimeout(resolve, intervalMs));
+    }
+    throw new Error(`Amarillo did not become ready within ${timeoutMs / 1000}s. ${reason}`);
+  }
 
   // Bridge token
   private _bridgeToken: string | null = null;

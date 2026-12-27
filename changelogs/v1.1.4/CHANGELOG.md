@@ -1,0 +1,3 @@
+- Integrates an event-driven file system watcher using `DescendantAdded` and `DescendantRemoving` for highly optimized performance.
+- Introduces the versioning system and initial plugin-daemon handshake protocol.
+- Adds helper utilities for daemon workspaces and modularizes the sidebar UI.

@@ -1,0 +1,3 @@
+- Updates the embedded Studio plugin when VSIX runtime content changes, regardless of file timestamps.
+- Fixes move sync so Studio `Parent` changes are pushed back to disk and moved files do not duplicate in implicit folders.
+- Repairs orphaned `*.meta.json` sidecars when scripts are moved in VS Code before applying the tree to Studio.

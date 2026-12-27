@@ -1,0 +1,1 @@
+- Initializes the core VS Code extension architecture and robust local daemon infrastructure.

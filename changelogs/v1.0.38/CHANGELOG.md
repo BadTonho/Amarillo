@@ -1,0 +1,4 @@
+- Enhances sidebar error handling and loading states.
+- Filters out reserved Roblox attributes during active synchronization.
+- Adds automated tests for sidebar rendering and Luau LSP sourcemap verification.
+- Improves styling, layout, and visual presentation of the sidebar webview UI.

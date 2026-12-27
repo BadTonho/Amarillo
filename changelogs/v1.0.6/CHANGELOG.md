@@ -1,0 +1,2 @@
+- Stores activity logs under `.amarillo/activity/YYYY-MM-DD/` instead of appending all days to one file.
+- Stores error reports under `.amarillo/errors/YYYY-MM-DD/` while still reading legacy single-file logs.

@@ -1,0 +1,3 @@
+- Adds `Send Files to Studio` and `Receive Files from Studio` directly to the sidebar.
+- Adds active Roblox Studio session selection through the extension.
+- Shows the current session in the sidebar panel.

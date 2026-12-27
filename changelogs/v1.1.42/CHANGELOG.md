@@ -1,0 +1,3 @@
+- Scaffolds and bundles a dedicated, self-contained MCP server within the VS Code extension manifest (`vscode-extension-src/mcp/server.ts` compiled to `vscode-extension/mcp/server.js`).
+- Integrates automated tests verifying Codex plugin and extension MCP server behaviors.
+- Enhances extension packaging scripts and unifies cross-compilation configurations.

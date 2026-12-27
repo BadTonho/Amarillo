@@ -1,0 +1,2 @@
+- Enhances Roblox script classification in the `scriptFileKind` function with corresponding comprehensive unit tests.
+- Refines extension and plugin versioning synchronization.

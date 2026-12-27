@@ -1,0 +1,4 @@
+- Forwards VS Code file create/delete/rename operations directly to the daemon so moving files in the VS Code Explorer stays synchronized.
+- Keeps moved script sidecar metadata attached before the daemon applies the project tree to Studio.
+- Updates the daemon's Studio snapshot cache after fast Studio source patches so Studio edits after a file move keep syncing.
+- Reports plugin command failures during initial sync instead of letting the Studio plugin hang without a daemon response.

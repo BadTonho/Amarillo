@@ -1748,20 +1748,6 @@ function logHealthcheckRouteResults(results) {
   }
 }
 
-async function waitForDaemonOnline(timeoutMs = 10000) {
-  const startedAt = Date.now();
-  let lastError = null;
-  while (Date.now() - startedAt < timeoutMs) {
-    try {
-      return await fetchDaemonHealth();
-    } catch (error) {
-      lastError = error;
-      await new Promise((resolve) => setTimeout(resolve, 250));
-    }
-  }
-  throw lastError || new Error("Timed out waiting for the Amarillo daemon to come online.");
-}
-
 async function waitForDaemonOffline(timeoutMs = 5000) {
   const startedAt = Date.now();
   while (Date.now() - startedAt < timeoutMs) {
@@ -2126,7 +2112,7 @@ class AmarilloSidebarProvider {
 async function handleSidebarVisible(context, runtimeState: SidebarRuntimeState | null = null) {
   const sidebarRuntime = runtimeState || await readSidebarRuntimeState();
   const settings = sidebarRuntime.settings || null;
-  if (!settings) {
+  if (!settings || bridgeState.startInProgress) {
     return;
   }
 
@@ -2539,7 +2525,11 @@ async function repairExistingWorkspaceMcpOnActivate(context) {
   }
 }
 
-async function startBridge(context, options: BridgeStartOptions = {}) {
+function startBridge(context, options: BridgeStartOptions = {}) {
+  return bridgeState.startOnce(() => runBridgeStart(context, options));
+}
+
+async function runBridgeStart(context, options: BridgeStartOptions) {
   // Auto-install the plugin before starting the bridge
   await silentPluginInstall(context);
 
@@ -2549,16 +2539,6 @@ async function startBridge(context, options: BridgeStartOptions = {}) {
   const mcpSetup = await ensureWorkspaceMcp(context);
 
   const startResult = await ensureBridgeStarted(context, options);
-  let daemonHealth = null;
-  if (!startResult.alreadyRunning) {
-    daemonHealth = await waitForDaemonOnline();
-  } else {
-    try {
-      daemonHealth = await fetchDaemonHealth();
-    } catch (_error) {
-      daemonHealth = null;
-    }
-  }
   if (startResult.workspaceConflict || startResult.authenticationMismatch) {
     const warning = startResult.workspaceConflict
       ? "Another workspace owns the daemon on this port; it was left untouched."
@@ -2571,19 +2551,30 @@ async function startBridge(context, options: BridgeStartOptions = {}) {
     });
     return;
   }
-  if (daemonHealth?.ok && samePath(daemonHealth.workspaceRoot, startResult.workspaceRoot)) {
-    try {
-      const effectiveSourcemapResult = await syncLuauSourcemapToDaemonState(startResult.workspaceRoot, daemonHealth);
-      if (effectiveSourcemapResult) {
-        startResult.sourcemapResult = effectiveSourcemapResult;
-      }
-    } catch (error) {
-      log(`Failed to align sourcemap with the active project: ${error.message}`);
-      startResult.sourcemapResult = {
-        ...(startResult.sourcemapResult || {}),
-        settingsError: error.message
-      };
+  let daemonHealth: BridgeHealthPayload;
+  if (bridgeState.hasLiveProcess) {
+    log("Waiting for the Amarillo daemon to respond (up to 90s).");
+    daemonHealth = await bridgeState.waitForHealth(() => fetchDaemonHealth({ timeout: 1500 }));
+  } else {
+    daemonHealth = await fetchDaemonHealth();
+  }
+  if (!daemonHealth?.ok || !samePath(daemonHealth.workspaceRoot, startResult.workspaceRoot)) {
+    throw new Error("The Amarillo daemon is not ready for this workspace.");
+  }
+  if (daemonHealth.bridgeAuthRequired !== bridgeAuthRequiredForHost(startResult.host)) {
+    throw new Error("The Amarillo daemon reported an incompatible authentication mode.");
+  }
+  try {
+    const effectiveSourcemapResult = await syncLuauSourcemapToDaemonState(startResult.workspaceRoot, daemonHealth);
+    if (effectiveSourcemapResult) {
+      startResult.sourcemapResult = effectiveSourcemapResult;
     }
+  } catch (error) {
+    log(`Failed to align sourcemap with the active project: ${error.message}`);
+    startResult.sourcemapResult = {
+      ...(startResult.sourcemapResult || {}),
+      settingsError: error.message
+    };
   }
   await saveSessionConfig();
   const offer = await requestConnectionOffer(options.requestedBy || "vscode_command");

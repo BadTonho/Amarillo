@@ -1,6 +1,4 @@
-# Update Logs
-
-## Versao 1.2.3 - Conexao com o Roblox Studio 0.750+
+### Conexao com o Roblox Studio 0.750+
 
 Data do registro: 2026-12-23
 
@@ -8,7 +6,7 @@ Data do registro: 2026-12-23
 - Configuracoes salvas ou digitadas com `127.0.0.1` ou `::1` sao convertidas para `localhost` automaticamente.
 - Regenerado `src/plugin/Amarillo.lua`.
 
-## Versao 1.2.3 - Ajuste do default de ClickablePrompt
+### Ajuste do default de ClickablePrompt
 
 Data do registro: 2026-09-15
 
@@ -16,7 +14,7 @@ Data do registro: 2026-09-15
 - Mantidos valores explícitos locais, incluindo `ClickablePrompt = false`, como diferenças reais de sincronização.
 - Adicionados testes para ausência, preservação explícita e diff da propriedade.
 
-## Versao 1.2.3 - Suporte a ProximityPrompt
+### Suporte a ProximityPrompt
 
 Data do registro: 2026-09-15
 
@@ -24,7 +22,7 @@ Data do registro: 2026-09-15
 - A normalizacao do hash agora trata os valores padrao do `ProximityPrompt` sem ignorar alteracoes explicitas.
 - Regenerado `src/plugin/Amarillo.lua` e adicionados testes de snapshot, diff e propriedades do MCP.
 
-## Versao 1.2.3 - Blacklist persistente para subarvores do Studio
+### Blacklist persistente para subarvores do Studio
 
 Data do registro: 2026-09-15
 
@@ -35,7 +33,7 @@ Data do registro: 2026-09-15
 - Adicionada rota autenticada de sessao para persistir e remover regras da blacklist.
 - Adicionados testes de snapshots, hash/diff, preservacao, watcher, patches, heranca e deduplicacao.
 
-## Versão 1.2.3 — Detecção opcional de Models
+### Detecção opcional de Models
 
 Data do registro: 2026-09-13
 
@@ -52,7 +50,7 @@ Data do registro: 2026-09-13
 - `search_instances`, `get_descendants` e `get_instance_info` continuam consultando Models independentemente da opção.
 - Regenerado `src/plugin/Amarillo.lua`.
 
-## Versao 1.2.3 — Correcoes identificadas nos testes
+### Correcoes identificadas nos testes
 
 Data do registro: 2026-09-13
 
@@ -64,7 +62,7 @@ Data do registro: 2026-09-13
 - Escritas e remocoes da sincronizacao local repetem erros transitorios do Windows, incluindo `EBUSY`, `EPERM`, `EACCES` e `ENOTEMPTY`.
 - Regenerado `src/plugin/Amarillo.lua` e validado com a suite completa: 307 testes aprovados.
 
-## Versao 1.2.3 - Correcao de carregamento no Roblox Studio
+### Correcao de carregamento no Roblox Studio
 
 Data do registro: 2026-09-13
 
@@ -73,7 +71,7 @@ Data do registro: 2026-09-13
 - Regenerado `src/plugin/Amarillo.lua`.
 - Validado com a suite completa: 307 testes aprovados.
 
-## Versao 1.2.3 - Sourcemap opcional sem dependencia obrigatoria de Rojo
+### Sourcemap opcional sem dependencia obrigatoria de Rojo
 
 Data do registro: 2026-09-13
 

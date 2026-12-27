@@ -1,0 +1,1 @@
+- Encapsulates UI helper functions in the Roblox Studio plugin to reduce local register usage and prevent Luau stack limitations.

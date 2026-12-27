@@ -1,0 +1,2 @@
+- Integrates **Codex MCP Configuration** commands for advanced AI coding support.
+- Enhances workspace registration and command-line feedback for the Codex CLI integration.

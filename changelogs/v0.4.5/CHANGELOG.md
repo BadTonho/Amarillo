@@ -1,0 +1,2 @@
+- Makes `Start Bridge` fail early with a clear message when the current VS Code folder does not contain any `.project.json`.
+- Makes the Roblox Studio plugin show `workspace has no project` when the current daemon points to a folder without a valid Roblox project.

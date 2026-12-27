@@ -1,0 +1,2 @@
+- Introduces the native **`connect_session` MCP Tool**, allowing AI agents to programmatically attach to active studio sessions and execute instance manipulation workflows.
+- Documents instance manipulation methods and streamlines VSIX generator testing protocols.

@@ -1,0 +1,3 @@
+- Makes the Roblox Studio plugin show the active workspace folder name instead of a fixed project name.
+- Migrates the old default port `8123` to `8323` when the saved configuration still uses the legacy default.
+- Keeps the VSIX aligned with the newer plugin version installed in Studio.

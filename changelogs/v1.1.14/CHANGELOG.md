@@ -1,0 +1,1 @@
+- Enhances instance snapshot handling and reconciliation algorithms in the plugin.

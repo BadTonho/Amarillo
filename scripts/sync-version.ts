@@ -3,6 +3,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { buildPlugin } = require("./build-plugin");
+const { archiveChanges } = require("./changelogs");
 
 const repoRoot = path.join(__dirname, "..");
 const versionPath = path.join(repoRoot, "amarillo-version.json");
@@ -158,6 +159,7 @@ function syncLegacyWorkspaceMcpRuntime(extensionVersion) {
 
 const { nextProtocolVersion, nextVersion } = parseArgs(process.argv.slice(2));
 const version = readJson("amarillo-version.json");
+const currentVersion = version.extensionVersion;
 
 if (nextVersion) {
   validateVersion(nextVersion, "version");
@@ -171,6 +173,7 @@ if (nextProtocolVersion !== null) {
 }
 
 validateManifest(version);
+archiveChanges(repoRoot, currentVersion, version.extensionVersion);
 writeJson("amarillo-version.json", version);
 
 updateJson("vscode-extension/package.json", (manifest) => {

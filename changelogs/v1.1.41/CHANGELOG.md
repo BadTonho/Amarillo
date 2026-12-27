@@ -1,0 +1,4 @@
+- Adds **Dual-Hashing Protection** to compare both semantic and raw snapshot SHA-1 hashes, ensuring subtle default-valued GUI changes (like `ZIndex`) are correctly written to disk.
+- Implements **Zero-Loss Mount Toggling** to remember and restore custom mount relative paths through disabled state metadata, preventing configuration loss when toggling sync.
+- Introduces **Cross-Platform Relative Path Normalization** to automatically clean backslashes to forward slashes (`/`) for shared project configurations.
+- Integrates the official **Amarillo Brand Icon** asset for the VS Code extension.

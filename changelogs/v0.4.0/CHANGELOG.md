@@ -1,0 +1,3 @@
+- Removes redundant `activationEvents` from the extension manifest to clear VS Code warnings.
+- Keeps the VS Code sidebar behavior the same, including sync and session selection.
+- Redesigns the Roblox plugin with internal `Home`, `Settings`, and `Advanced` pages.

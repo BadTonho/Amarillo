@@ -1,0 +1,5 @@
+- Implements **JSON Payload Compression** via HTTP utilities using Brotli and Gzip, dramatically reducing data traffic and accelerating deep instance tree synchronization between disk and Roblox Studio.
+- Enforces **Intelligent Error Reporting & Deduplication** with structured `eventId` tagging to prevent error loops in the Roblox engine from flooding the console or stalling the daemon.
+- Expands continuous integration workflows to support automated builds, testing, and multi-platform VSIX packaging validation.
+- Introduces formal architectural overview documentation (`ARCHITECTURE.md`), enriches community contribution guidelines (`CONTRIBUTING.md`), and adopts the open-source MIT License.
+- Removes hardcoded machine absolute paths and local system usernames across scripts and manuals prior to public GitHub release.

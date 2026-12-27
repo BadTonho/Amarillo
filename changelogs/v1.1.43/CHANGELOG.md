@@ -1,0 +1,2 @@
+- Optimizes internal MCP configuration helper methods and ensures automated validation for Luau LSP and `sourcemap.json` generation.
+- Adds comprehensive unit tests validating robust workspace tool configuration.

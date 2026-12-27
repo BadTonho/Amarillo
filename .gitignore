@@ -29,6 +29,7 @@ id_ed25519*
 .amarillo/mcp-local.json
 
 # Generated runtime and package artifacts
+/vscode-extension/CHANGELOG.md
 dist/
 .extension-build/
 *.vsix

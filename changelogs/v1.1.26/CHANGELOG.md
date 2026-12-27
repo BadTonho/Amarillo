@@ -1,0 +1,3 @@
+- Implements **Roblox Property Serialization** logic for advanced object translation between disk and Studio.
+- Adds snapshot normalization and intelligent property defaulting logic for reliable verification of instance trees.
+- Implements core plugin connection logic and status management for the Studio plugin.

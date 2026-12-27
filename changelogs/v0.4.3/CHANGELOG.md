@@ -1,0 +1,3 @@
+- Respects `daemonPort` from `.pluginroblox.json` when there is no VS Code override.
+- Avoids showing the name of an external workspace in the sidebar when another daemon is using the same port.
+- Removes old extension package metadata.

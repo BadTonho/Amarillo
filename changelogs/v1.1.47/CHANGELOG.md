@@ -1,0 +1,2 @@
+- Implements foundational **Snapshot Synchronization** architecture and project discovery infrastructure inspired by Rojo for seamless project mirroring.
+- Initializes the Amarillo VS Code extension bridge and modular Roblox Studio plugin infrastructure.

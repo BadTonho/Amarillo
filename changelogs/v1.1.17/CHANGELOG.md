@@ -1,0 +1,1 @@
+- Refines general Studio plugin functionality and diagnostics reporting.

@@ -1,0 +1,2 @@
+- Implements rate limiting on incoming HTTP endpoints to prevent spam.
+- Refactors the VS Code extension healthcheck logic and optimizes status reporting tests.

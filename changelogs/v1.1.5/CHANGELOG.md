@@ -1,0 +1,1 @@
+- Implements the **Privileged Action Confirmation** feature to ask for explicit confirmation in Roblox Studio before executing potentially destructive actions or custom code.

@@ -1,0 +1,1 @@
+- Introduces **Place Sync** diagnostics capability, exposing detailed status information via the diagnostics endpoint.

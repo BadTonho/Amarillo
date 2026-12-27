@@ -1,0 +1,2 @@
+- Streamlines daemon execution and introduces modular versioning and plugin infrastructure.
+- Restructures the VS Code extension architecture and local bridge infrastructure.

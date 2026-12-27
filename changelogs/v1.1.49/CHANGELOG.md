@@ -1,0 +1,2 @@
+- Refactors core TypeScript type definitions and hardens validation across HTTP authentication endpoints to prevent runtime failures on malformed external payloads.
+- Refines internal daemon caching mechanisms to reduce latency during real-time IDE syntax checking and Studio bridge evaluations.

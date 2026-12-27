@@ -1,0 +1,4 @@
+- Makes `Configure MCP for Workspace` generate a `stdio -> HTTP` proxy instead of starting a second competing daemon.
+- Shares the MCP tool definitions between the direct daemon and the proxy to avoid drift.
+- Standardizes port fallbacks on `8323`.
+- Moves the manual validation flow out of the repository root into `examples/roblox-workspace`.

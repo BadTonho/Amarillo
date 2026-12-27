@@ -1,0 +1,1 @@
+- Optimizes script classification logic to distinguish script kinds (Server, Client, Module) more accurately.

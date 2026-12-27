@@ -1,0 +1,3 @@
+- Establishes a dedicated **MCP Proxy Server** inside the core architecture for robust stdio-to-HTTP bridge communication.
+- Implements portable workspace MCP configurations, decoupling machine-specific configurations from the shared Git repository by saving them to `.amarillo/mcp-local.json`.
+- Adds quick palette commands in the VS Code extension: `Amarillo: Start Bridge`, `Amarillo: Configure MCP for Workspace`, and `Amarillo: Configure Codex MCP`.

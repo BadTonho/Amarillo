@@ -1,0 +1,3 @@
+- Introduces core daemon architecture updates and recursive project discovery to automatically discover `.project.json` project files from the workspace root.
+- Adds workspace project initialization utilities and project resolver updates for multi-project workflows.
+- Scaffolds dynamic project root management (`project-roots.ts`) to manage multiple active project targets.

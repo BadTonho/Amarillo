@@ -1,0 +1,1 @@
+- Enhances model file handling and serialization within instance snapshots.

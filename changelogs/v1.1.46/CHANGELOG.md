@@ -1,0 +1,5 @@
+- Implements **Path Traversal Protection** rejecting unsafe path segments (e.g. `..` or subpath escapes) in source patching (`/studio/patch-source`) to protect directory integrity.
+- Adds **Snapshot Path Sanitization** to automatically escape and sanitize unsafe node names from Roblox Studio (like `..\outside`) into safe filesystem filenames (like `__outside`), saving the original Roblox name in `init.meta.json`.
+- Enforces **Strict CORS Preflight Validation** on the local daemon, allowing only local origins (`localhost` / `127.0.0.1`) to communicate with administrative or MCP endpoints.
+- Implements directory containment checks to prevent destructive syncback operations or writes outside workspace mounts.
+- Integrates comprehensive regression tests for path traversal, snapshot traversal, async syncback, and CORS preflight.

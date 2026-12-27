@@ -1,0 +1,3 @@
+- First version of the Amarillo VS Code extension pack.
+- Installs the Roblox Studio plugin from VS Code.
+- Controls the local bridge and generates `mcp.json`.

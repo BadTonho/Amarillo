@@ -1,0 +1,2 @@
+- Adds **Workspace Sync Targets** functionality to manage and configure which parts of the workspace sync to Studio.
+- Enhances script property handling for improved serialization.

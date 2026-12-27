@@ -1,0 +1,2 @@
+- Enhances plugin UI construction methods and layout components.
+- Adds `placeName` support across connection and diagnostics interfaces.

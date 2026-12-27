@@ -1,0 +1,3 @@
+- Removes hardcoded references to old workspaces from local workspace configs.
+- Makes the extension ignore sessions from a daemon serving another workspace on the same port.
+- Shows the daemon's real workspace in the healthcheck and sidebar to make diagnostics easier.

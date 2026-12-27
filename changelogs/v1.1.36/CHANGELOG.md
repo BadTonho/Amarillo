@@ -1,0 +1,2 @@
+- Modularizes the Roblox Studio plugin source into discrete, maintainable files.
+- Implements highly optimized snapshot synchronization logic for the plugin.

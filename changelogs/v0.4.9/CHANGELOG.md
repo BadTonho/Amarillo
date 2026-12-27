@@ -1,0 +1,3 @@
+- Adds a connection handshake between VS Code and Roblox Studio, with plugin-side approval and initial truth-source selection.
+- Keeps continuous bidirectional sync after the initial connection.
+- Ensures `.vscode/settings.json` for Luau LSP and creates `sourcemap.json` automatically when it is missing in the Roblox workspace.

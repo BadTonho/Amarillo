@@ -1,0 +1,3 @@
+- Fixes project resolution so exact `placeId` matches are preferred before fallback selection.
+- Ignores `enabled: false` projects when building the list of available projects.
+- Adds explicit project selection in the Roblox plugin `Settings` page for cases without `place_ids`.
