@@ -46,6 +46,10 @@
         "category": "Amarillo"
       },
       {
+        "command": "amarillo.checkForUpdates",
+        "title": "Amarillo: Check for Updates"
+      },
+      {
         "command": "amarillo.installRobloxPlugin",
         "title": "Amarillo: Install Roblox Studio Plugin"
       },
@@ -170,6 +174,44 @@
           "default": false,
           "description": "Automatically reconnect the last session when VS Code reopens.",
           "order": 0
+        },
+        "amarillo.updates.enabled": {
+          "type": "boolean",
+          "scope": "application",
+          "default": true,
+          "description": "Check GitHub Releases for Amarillo updates while the extension is active."
+        },
+        "amarillo.updates.intervalHours": {
+          "type": "integer",
+          "scope": "application",
+          "default": 6,
+          "minimum": 1,
+          "maximum": 168,
+          "description": "Hours between automatic update checks."
+        },
+        "amarillo.updates.autoDownload": {
+          "type": "boolean",
+          "scope": "application",
+          "default": true,
+          "description": "Download and verify a newer VSIX in the background."
+        },
+        "amarillo.updates.autoInstall": {
+          "type": "boolean",
+          "scope": "application",
+          "default": false,
+          "description": "Install verified updates without an Amarillo prompt when automatic downloads are enabled. VS Code may still require confirmation. Reloading stays manual."
+        },
+        "amarillo.updates.notify": {
+          "type": "boolean",
+          "scope": "application",
+          "default": true,
+          "description": "Show update notifications and reload prompts for background checks."
+        },
+        "amarillo.updates.includePrereleases": {
+          "type": "boolean",
+          "scope": "application",
+          "default": false,
+          "description": "Include GitHub releases marked as pre-release with a numeric vX.Y.Z tag."
         },
         "amarillo.autoInstallPlugin": {
           "type": "boolean",

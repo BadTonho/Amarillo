@@ -19,6 +19,7 @@ const codexPluginDir = path.join(stagingExtension, ".codex-plugin");
 const extensionFiles = [
   "package.json",
   "extension.js",
+  "updates.js",
   "api-types.js",
   "bridge-state.js",
   "codex-mcp.js",

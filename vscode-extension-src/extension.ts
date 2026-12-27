@@ -34,6 +34,7 @@ const {
   renderSidebarFatalHtml
 } = require("./sidebar");
 const { bridgeState } = require("./bridge-state");
+const { registerUpdates } = require("./updates");
 
 let outputChannel = null;
 let statusBar = null;
@@ -3475,6 +3476,7 @@ function activate(context) {
   context.subscriptions.push(
     outputChannel,
     statusBar,
+    registerUpdates(vscode, context, log, getNotificationLevel),
     vscode.workspace.registerTextDocumentContentProvider("amarillo-activity", {
       provideTextDocumentContent(uri) {
         return activityDiffDocuments.get(uri.toString()) || "";
@@ -3593,6 +3595,7 @@ function activate(context) {
         { label: "$(beaker) Doctor", description: "Run full Amarillo diagnostics", action: "doctor" },
         { label: "$(pulse) Healthcheck", description: "Check daemon status", action: "healthcheck" },
         { label: "$(separator)", kind: vscode.QuickPickItemKind.Separator, description: "Misc" },
+        { label: "$(cloud-download) Check for Updates", description: "Check GitHub Releases for a newer VSIX", action: "checkForUpdates" },
         { label: "$(output) Open Output", description: "Show Amarillo output channel", action: "openOutput" },
         { label: "$(gear) Settings", description: "Open Amarillo settings", action: "settings" }
       ];
@@ -3608,6 +3611,7 @@ function activate(context) {
 
       try {
         switch (picked.action) {
+          case "checkForUpdates": await vscode.commands.executeCommand("amarillo.checkForUpdates"); break;
           case "startBridge": await startBridge(context); break;
           case "stopBridge": await stopBridge(); break;
           case "selectSession": await selectSession(); break;
