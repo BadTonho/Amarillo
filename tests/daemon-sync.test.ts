@@ -765,7 +765,6 @@ test("workspace watcher ignores Studio snapshot disk writes instead of echoing t
   seedStudioSnapshotFromLocalProject(app, session);
 
   const scriptPath = path.join(workspace, "sync", "ServerScriptService", "Hello.server.luau");
-  fs.writeFileSync(scriptPath, "return 20", "utf8");
 
   app.pendingStudioWrites.set(session.id, {
     sessionId: session.id,
@@ -783,13 +782,36 @@ test("workspace watcher ignores Studio snapshot disk writes instead of echoing t
   assert.equal(session.pendingCommands.length, 0);
 
   app.pendingStudioWrites.clear();
-  app.lastDiskWriteTime = Date.now();
-  fs.writeFileSync(scriptPath, "return 21", "utf8");
+  app.deferredWorkspaceEvents.clear();
+
+  app.updateStudioSnapshot(session.id, {
+    mounts: [
+      {
+        id: "ServerScriptService",
+        segments: ["ServerScriptService"],
+        children: [
+          {
+            name: "Hello",
+            className: "Script",
+            fileKind: "server",
+            ext: ".server.luau",
+            source: "return 20",
+            properties: {},
+            children: []
+          }
+        ]
+      }
+    ]
+  }, "auto");
+  await app.flushStudioWrite(session.id);
+
+  // Echo of the daemon's own Studio write must be suppressed.
   app.onWorkspaceFileChanged(scriptPath);
   await wait(320);
   assert.equal(session.pendingCommands.length, 0);
 
-  app.lastDiskWriteTime = Date.now() - 2000;
+  // A subsequent human edit to the same file with different content must NOT be suppressed.
+  fs.writeFileSync(scriptPath, "return 21", "utf8");
   app.onWorkspaceFileChanged(scriptPath);
   await wait(320);
   assert.equal(session.pendingCommands.length, 1);

@@ -26,6 +26,13 @@ Ao chamar `/session/close` logo após receber um snapshot automático do Studio,
 - `tests/regression/synchronization/session-lifecycle.test.ts` cobre fechamento via `/session/close` com escrita pendente, erro de disco, timeout de flush, diferenciação entre recebimento e persistência e rejeição de `get_tree` em fechamento, troca de janela e reconexão.
 - Limitação conhecida: se o processo do Studio encerrar abruptamente sem chamar `/session/close`, a persistência continua dependendo da conclusão normal do debounce no daemon.
 
+## Filtro de eventos do watcher ignorava arquivos independentes após gravação do Studio
+
+O tratamento de eventos em `onWorkspaceFileChanged()` descartava globalmente qualquer evento local enquanto houvesse qualquer gravação pendente ou durante 1,5 s após `lastDiskWriteTime`, perdendo criações e edições em arquivos distintos, outros projetos ou edições humanas no mesmo arquivo. A supressão agora registra caminho e hash SHA-1 (ou exclusão) de cada arquivo gravado pelo daemon em `recentDaemonDiskWrites`, adia apenas eventos concorrentes pertencentes a projetos com gravação em curso e os reavalia ao término da escrita.
+
+- `tests/regression/synchronization/event-suppression.test.ts` e `tests/daemon-sync.test.ts` validam supressão de eco no caminho/conteúdo escrito, criação de arquivo independente na janela de 1,5 s, edição humana no mesmo caminho, eventos em projetos distintos durante escrita ativa, reavaliação pós-escrita e recriação após exclusão.
+- Limitação conhecida: se uma edição humana gravar conteúdo idêntico ao último escrito pelo Studio dentro da janela de 1,5 s, o evento continua tratado como eco (comportamento intencional para evitar ciclos Studio ↔ disco).
+
 ## Histórico sempre visível na barra lateral
 
 O painel exibia as prévias a cada atualização. O botão agora controla a consulta e a exibição dos detalhes. O teste `tests/regression/extension/history.test.ts` cobre a abertura, o fechamento, a atualização da barra e respostas atrasadas.

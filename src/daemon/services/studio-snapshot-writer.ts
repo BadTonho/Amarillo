@@ -213,6 +213,9 @@ class StudioSnapshotWriter {
         try {
           changes = await this.writeProjectStateAsync(project, snapshot, {
             onFileChange: (change) => {
+              if (typeof this.app.recordDaemonDiskWrite === "function") {
+                this.app.recordDaemonDiskWrite(change);
+              }
               this.app.recordActivity(change, {
                 direction: "studio_to_pc",
                 source: "studio_snapshot",
@@ -288,6 +291,9 @@ class StudioSnapshotWriter {
         this.pendingWrites.delete(sessionId);
       }
       job.resolve();
+      if (typeof this.app.flushDeferredWorkspaceEvents === "function") {
+        this.app.flushDeferredWorkspaceEvents();
+      }
     }
 
     return job.promise;

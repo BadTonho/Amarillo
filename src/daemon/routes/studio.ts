@@ -256,6 +256,9 @@ async function handleStudioRoutes(app, request, response, requestUrl) {
     const result = patchStudioFileSource(project, body.path, body.source, {
       project,
       onFileChange: (change) => {
+        if (typeof app.recordDaemonDiskWrite === "function") {
+          app.recordDaemonDiskWrite(change);
+        }
         app.recordActivity(change, {
           direction: "studio_to_pc",
           source: "studio_patch",

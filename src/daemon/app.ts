@@ -922,6 +922,14 @@ class PluginRobloxApp {
   pendingPlaceSetup: Record<string, unknown> | null;
   fileWatchers: FSWatcher[];
   pendingStudioWrites: Map<string, PendingStudioWrite>;
+  recentDaemonDiskWrites: Map<string, {
+    path: string;
+    action: string;
+    hash: string | null;
+    writtenAt: number;
+    expiresAt: number;
+  }>;
+  deferredWorkspaceEvents: Map<string, { path: string; eventType: string }>;
   lastWorkspaceRefresh: string | null;
   lastDiskWriteTime: number | null;
   lastProjectIssueKeys: Set<string>;
@@ -976,6 +984,8 @@ class PluginRobloxApp {
     this.pendingPlaceSetup = null;
     this.fileWatchers = [];
     this.pendingStudioWrites = new Map<string, PendingStudioWrite>();
+    this.recentDaemonDiskWrites = new Map();
+    this.deferredWorkspaceEvents = new Map();
     this.lastWorkspaceRefresh = null;
     this.lastDiskWriteTime = null;
     this.lastProjectIssueKeys = new Set();
@@ -2533,26 +2543,126 @@ class PluginRobloxApp {
     };
   }
 
+  diskWriteSuppressionKey(filePath) {
+    const normalized = normalizeFsPath(filePath);
+    return process.platform === "win32" ? normalized.toLowerCase() : normalized;
+  }
+
+  pruneExpiredDaemonDiskWrites(now = Date.now()) {
+    for (const [key, entry] of this.recentDaemonDiskWrites.entries()) {
+      if (now > entry.expiresAt) {
+        this.recentDaemonDiskWrites.delete(key);
+      }
+    }
+  }
+
+  recordDaemonDiskWrite(change) {
+    if (!change) {
+      return;
+    }
+    const targetPath = change.filePath || change.path;
+    if (!targetPath) {
+      return;
+    }
+    const now = Date.now();
+    if (this.recentDaemonDiskWrites.size > 1000) {
+      this.pruneExpiredDaemonDiskWrites(now);
+    }
+    const normalized = normalizeFsPath(targetPath);
+    const key = this.diskWriteSuppressionKey(normalized);
+    const action = change.action || "modify";
+    this.recentDaemonDiskWrites.set(key, {
+      path: normalized,
+      action,
+      hash: action === "delete" ? null : (change.hash || null),
+      writtenAt: now,
+      expiresAt: now + STUDIO_DISK_WRITE_EVENT_SUPPRESSION_MS
+    });
+  }
+
+  hasActiveStudioWriteForPath(normalizedChangedPath) {
+    if (!this.pendingStudioWrites || this.pendingStudioWrites.size === 0) {
+      return false;
+    }
+    for (const [sessionId, job] of this.pendingStudioWrites.entries()) {
+      if (!job?.running) {
+        continue;
+      }
+      const session = this.sessions.get(sessionId);
+      const project = session ? this.getProjectById(session.projectId) : null;
+      if (!project || !Array.isArray(project.mounts)) {
+        continue;
+      }
+      if (project.mounts.some((mount) => isPathInside(normalizedChangedPath, mount.absolutePath))) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  isSuppressedDaemonDiskWrite(normalizedChangedPath) {
+    const key = this.diskWriteSuppressionKey(normalizedChangedPath);
+    const entry = this.recentDaemonDiskWrites.get(key);
+    if (!entry) {
+      return false;
+    }
+    const now = Date.now();
+    if (now > entry.expiresAt) {
+      this.recentDaemonDiskWrites.delete(key);
+      return false;
+    }
+    if (entry.action === "delete") {
+      if (!fs.existsSync(normalizedChangedPath)) {
+        return true;
+      }
+      this.recentDaemonDiskWrites.delete(key);
+      return false;
+    }
+    const currentInfo = getFileInfo(normalizedChangedPath, { includeText: false });
+    if (currentInfo && entry.hash && currentInfo.hash === entry.hash) {
+      return true;
+    }
+    this.recentDaemonDiskWrites.delete(key);
+    return false;
+  }
+
+  flushDeferredWorkspaceEvents() {
+    if (!this.deferredWorkspaceEvents || this.deferredWorkspaceEvents.size === 0) {
+      return;
+    }
+    const items = Array.from(this.deferredWorkspaceEvents.entries());
+    for (const [key, item] of items) {
+      if (this.hasActiveStudioWriteForPath(item.path)) {
+        continue;
+      }
+      this.deferredWorkspaceEvents.delete(key);
+      this.onWorkspaceFileChanged(item.path, item.eventType);
+    }
+  }
+
   onWorkspaceFileChanged(changedPath, eventType = "change") {
-    const pendingStudioWriteCount = this.pendingStudioWrites?.size || 0;
-    if (pendingStudioWriteCount > 0) {
-      logSync("file_change_ignored", {
-        reason: "studio_snapshot_write_pending",
-        pendingStudioWriteCount,
+    const normalizedChangedPath = normalizeFsPath(changedPath);
+    if (this.hasActiveStudioWriteForPath(normalizedChangedPath)) {
+      this.deferredWorkspaceEvents.set(this.diskWriteSuppressionKey(normalizedChangedPath), {
+        path: normalizedChangedPath,
+        eventType
+      });
+      logSync("file_change_deferred", {
+        reason: "studio_snapshot_write_running",
+        path: normalizedChangedPath,
         now: Date.now()
       });
       return;
     }
-    if (this.lastDiskWriteTime && Date.now() - this.lastDiskWriteTime < STUDIO_DISK_WRITE_EVENT_SUPPRESSION_MS) {
+    if (this.isSuppressedDaemonDiskWrite(normalizedChangedPath)) {
       logSync("file_change_ignored", {
-        reason: "recent_studio_snapshot_write",
-        lastDiskWriteTime: this.lastDiskWriteTime,
+        reason: "recent_daemon_disk_write",
+        path: normalizedChangedPath,
         suppressionMs: STUDIO_DISK_WRITE_EVENT_SUPPRESSION_MS,
         now: Date.now()
       });
       return;
     }
-    const normalizedChangedPath = normalizeFsPath(changedPath);
     logSync("disk_file_changed", { path: normalizedChangedPath, eventType });
     this.recordWorkspaceFileActivity(normalizedChangedPath, {
       direction: "pc_to_studio",
