@@ -8,6 +8,7 @@ Estas regras valem para todo o repositório.
 - Se o VSIX for gerado sem mudar a versão, a versão antiga pode ser sobrescrita ou perdida.
 - Para validar mudanças, rodar build e testes; empacotar o VSIX somente com pedido explícito depois do aumento da versão.
 - Registrar em `changelogs/unreleased/CHANGELOG.md` somente alterações de código, configurações, comportamento e testes do plugin.
+- Separar sempre o `changelogs/unreleased/CHANGELOG.md` em exatamente três seções: `### Novas funções`, `### Melhorias` e `### Correções`.
 - Não registrar alterações de documentação ou de outras partes do projeto, salvo pedido explícito.
 - Ao definir uma nova versão, usar `npm.cmd run version:set -- X.Y.Z` para arquivar as notas em `changelogs/vX.Y.Z/CHANGELOG.md`. Não editar manualmente o histórico gerado em `vscode-extension/CHANGELOG.md`.
 
