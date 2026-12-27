@@ -85,24 +85,29 @@ function renderActivityEntry(entry) {
   `;
 }
 
-function renderSyncHistorySection(history) {
+function renderHistoryContent(history) {
   const entries = Array.isArray(history?.entries) ? history.entries : [];
-  const body = entries.length > 0
-    ? `<div class="history-list">${entries.map(renderActivityEntry).join("")}</div>`
+  return entries.length > 0
+    ? `<div class="history-list">${entries.slice(0, 10).map(renderActivityEntry).join("")}</div>`
     : `<p class="history-empty">${escapeHtml(history?.error || "No recent file changes recorded yet.")}</p>`;
+}
+
+function renderSyncHistorySection() {
   return `
     <section class="card history-card">
       <div class="section-heading">
         <h3>Sync History</h3>
-        <p>Last 10 changes.</p>
+        <button class="mini-action" type="button" id="history-toggle" aria-expanded="false"
+          aria-controls="history-content">Show history</button>
       </div>
-      ${body}
+      <div id="history-content" hidden></div>
     </section>
   `;
 }
 
 module.exports = {
   renderActivityEntry,
+  renderHistoryContent,
   renderSyncHistorySection,
   activityActionLabel,
   activityDirectionLabel,

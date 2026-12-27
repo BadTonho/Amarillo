@@ -184,7 +184,6 @@ function renderSidebarHtml(state) {
   const sessionFacts = Array.isArray(session.facts) ? session.facts : [];
   const sessionActions = Array.isArray(session.actions) ? session.actions : [];
   const sections = Array.isArray(state?.sections) ? state.sections : [];
-  const history = state?.history || {};
   const placeSyncMarkup = renderPlaceSyncPanel(state?.placeSync || null);
   const statusTone = sidebarTone(status.tone);
   const sessionTone = sidebarTone(session.tone);
@@ -254,13 +253,41 @@ ${SIDEBAR_CSS}
 
       ${sections.map(renderSidebarSection).join("")}
 
-      ${renderSyncHistorySection(history)}
+      ${renderSyncHistorySection()}
 
       <p class="footer">Atalho rapido: Ctrl+Shift+A abre o menu completo do Amarillo.</p>
     </main>
 
     <script>
       const vscode = acquireVsCodeApi();
+      const historyToggle = document.getElementById("history-toggle");
+      const historyContent = document.getElementById("history-content");
+      let historyRequest = null;
+      let revealHistory = false;
+      function showHistory(expanded) {
+        historyToggle.setAttribute("aria-expanded", String(expanded));
+        historyToggle.textContent = expanded ? "Hide history" : "Show history";
+        historyContent.hidden = !expanded;
+        historyContent.textContent = expanded ? "Loading recent changes…" : "";
+        historyRequest = expanded ? crypto.randomUUID() : null;
+        if (expanded) {
+          vscode.postMessage({ type: "loadHistory", requestId: historyRequest });
+        }
+      }
+      historyToggle.addEventListener("click", () => {
+        const expanded = historyContent.hidden;
+        revealHistory = expanded;
+        vscode.setState({ ...vscode.getState(), historyExpanded: expanded });
+        showHistory(expanded);
+      });
+      window.addEventListener("message", ({ data }) => {
+        if (historyRequest && data?.type === "historyLoaded" && data.requestId === historyRequest) {
+          historyRequest = null;
+          historyContent.innerHTML = data.html;
+          if (revealHistory) historyToggle.scrollIntoView({ block: "start" });
+        }
+      });
+      if (vscode.getState()?.historyExpanded) showHistory(true);
       const escapeText = (value) => String(value ?? "")
         .replace(/&/g, "&amp;")
         .replace(/</g, "&lt;")

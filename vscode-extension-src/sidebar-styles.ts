@@ -445,7 +445,10 @@ const SIDEBAR_CSS = `
       }
 
       .history-card .section-heading {
-        justify-items: start;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
       }
 
       .history-list {

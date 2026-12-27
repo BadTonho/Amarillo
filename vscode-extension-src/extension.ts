@@ -30,6 +30,7 @@ const {
   formatElapsedMs: sidebarFormatElapsedMs,
   buildSidebarLoadingState,
   buildSidebarErrorState,
+  renderHistoryContent,
   renderSidebarHtml,
   renderSidebarFatalHtml
 } = require("./sidebar");
@@ -117,8 +118,6 @@ interface SidebarRuntimeState {
   healthDurationMs?: number;
   projectsPayload?: any;
   projectsError?: string | null;
-  activity?: ActivityEntryPayload[];
-  activityError?: string | null;
 }
 
 // ===== Logger with notification levels (Argon pattern) =====
@@ -1013,9 +1012,7 @@ async function readSidebarRuntimeState(): Promise<SidebarRuntimeState> {
     healthError: null,
     healthDurationMs: 0,
     projectsPayload: null,
-    projectsError: null,
-    activity: [],
-    activityError: null
+    projectsError: null
   };
 
   let settings;
@@ -1044,13 +1041,6 @@ async function readSidebarRuntimeState(): Promise<SidebarRuntimeState> {
     } catch (error) {
       runtimeState.projectsError = sidebarErrorMessage(error);
       log(`Sidebar projects failed: ${runtimeState.projectsError}`);
-    }
-
-    try {
-      runtimeState.activity = await fetchRecentActivity(10);
-    } catch (error) {
-      runtimeState.activityError = sidebarErrorMessage(error);
-      log(`Sidebar activity history failed: ${runtimeState.activityError}`);
     }
   }
 
@@ -1092,13 +1082,9 @@ async function getSidebarState(runtimeState: SidebarRuntimeState | null = null) 
   if (healthError) {
     workspaceNotes.push(`Bridge health check failed: ${healthError}`);
   }
-  if (sidebarRuntime.activityError) {
-    workspaceNotes.push(`Sync history failed: ${sidebarRuntime.activityError}`);
-  }
   if (sidebarRuntime.projectsError) {
     workspaceNotes.push(`Project list failed: ${sidebarRuntime.projectsError}`);
   }
-  const activityEntries = Array.isArray(sidebarRuntime.activity) ? sidebarRuntime.activity : [];
   const projectsPayload = sidebarRuntime.projectsPayload || {};
   const projects = workspaceMatches && Array.isArray(projectsPayload.projects) ? projectsPayload.projects : [];
 
@@ -1355,11 +1341,7 @@ async function getSidebarState(runtimeState: SidebarRuntimeState | null = null) 
           createSidebarAction("MCP Healthcheck", "amarillo.mcpHealthcheck")
         ]
       }
-    ],
-    history: {
-      entries: activityEntries,
-      error: sidebarRuntime.activityError || null
-    }
+    ]
   };
 }
 
@@ -2078,11 +2060,35 @@ class AmarilloSidebarProvider {
     }
   }
 
+  async loadHistory(requestId: string) {
+    const view = this.view;
+    if (!view) return;
+    let html: string;
+    try {
+      const settings = getBridgeSettings();
+      const health = await fetchDaemonHealth({ timeout: SIDEBAR_HEALTH_TIMEOUT_MS });
+      if (!health?.ok || !health.workspaceRoot || !daemonMatchesWorkspace(settings, health)) {
+        throw new Error("Connect the bridge to this workspace to view its history.");
+      }
+      html = renderHistoryContent({ entries: await fetchRecentActivity(10) });
+    } catch (error) {
+      html = renderHistoryContent({ error: sidebarErrorMessage(error) });
+    }
+    if (this.view === view) {
+      await view.webview.postMessage({ type: "historyLoaded", requestId, html });
+    }
+  }
+
   async handleMessage(message) {
     if (!message) {
       return;
     }
 
+    if (message.type === "loadHistory" && typeof message.requestId === "string") {
+      // Updating just this section preserves scroll position and in-progress forms.
+      await this.loadHistory(message.requestId).catch(error => log(sidebarErrorMessage(error)));
+      return;
+    }
     try {
       if (message.type === "activity" && typeof message.action === "string" && typeof message.id === "string") {
         if (message.action === "openDiff") {

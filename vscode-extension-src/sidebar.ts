@@ -22,6 +22,7 @@ module.exports = {
   renderSidebarAction: render.renderSidebarAction,
   renderSidebarSection: render.renderSidebarSection,
   renderActivityEntry: activity.renderActivityEntry,
+  renderHistoryContent: activity.renderHistoryContent,
   renderSyncHistorySection: activity.renderSyncHistorySection,
   activityActionLabel: activity.activityActionLabel,
   activityDirectionLabel: activity.activityDirectionLabel,

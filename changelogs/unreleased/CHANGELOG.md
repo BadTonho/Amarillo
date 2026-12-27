@@ -18,3 +18,7 @@
 - A extensão consulta as releases públicas a cada seis horas enquanto está ativa e baixa uma versão estável mais recente. A instalação pede confirmação por padrão.
 - O comando `Amarillo: Check for Updates` permite verificar agora, ler as novidades, instalar ou adiar. O recarregamento da janela é sempre opcional.
 - O atualizador confere o tamanho, o SHA-256, o publicador, o nome e a versão do pacote. As preferências de atualização são do usuário e não podem ser alteradas por um projeto.
+
+### Histórico de sincronização
+
+- O painel começa com o histórico recolhido. Use **Show history** para consultar as dez últimas alterações e **Hide history** para ocultá-las. A barra lateral só solicita os detalhes quando o histórico está aberto.
