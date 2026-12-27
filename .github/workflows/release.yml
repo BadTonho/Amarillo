@@ -1,0 +1,76 @@
+name: Publicar release do Amarillo
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Confirmo gerar o VSIX e publicar esta nova versão da main (ex. 1.2.4, sem v)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: amarillo-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verificar branch, versão e tags anteriores
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF -ne 'refs/heads/main') {
+            throw 'Selecione a branch main.'
+          }
+          if ($env:VERSION -notmatch '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$') {
+            throw 'Informe a versão no formato 1.2.4, sem v.'
+          }
+          $manifest = Get-Content amarillo-version.json -Raw | ConvertFrom-Json
+          $versions = @(
+            $manifest.extensionVersion
+            $manifest.daemonVersion
+            $manifest.pluginVersion
+            (Get-Content package.json -Raw | ConvertFrom-Json).version
+            (Get-Content vscode-extension/package.json -Raw | ConvertFrom-Json).version
+          )
+          foreach ($value in $versions) {
+            if ($value -ne $env:VERSION) {
+              throw 'Atualize a versão com npm run version:set -- X.Y.Z e envie as alterações para a main antes de publicar.'
+            }
+          }
+          $tags = git tag --list
+          if ($LASTEXITCODE -ne 0) { throw 'Falha ao consultar tags.' }
+          foreach ($tag in $tags) {
+            if ($tag -match '^v?([0-9]+\.[0-9]+\.[0-9]+)$' -and [version]$Matches[1] -ge [version]$env:VERSION) {
+              throw "Escolha uma versão superior à tag $tag."
+            }
+          }
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - name: Gerar VSIX
+        run: npm run package:vsix
+      - name: Publicar release com VSIX e notas automáticas
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $asset = "dist/amarillo-vscode-$env:VERSION.vsix"
+          if (!(Test-Path -LiteralPath $asset -PathType Leaf)) { throw "Arquivo ausente: $asset" }
+          gh release create "v$env:VERSION" "$asset" --target "$env:GITHUB_SHA" --title "Amarillo v$env:VERSION" --generate-notes

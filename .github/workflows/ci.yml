@@ -24,5 +24,3 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm test
-      - if: matrix.os == 'windows-latest'
-        run: npm run package:vsix
