@@ -54,6 +54,13 @@ O tratamento de eventos em `onWorkspaceFileChanged()` descartava globalmente qua
 - `tests/regression/extension/plugin-install.test.ts` valida desativação por `autoInstallPlugin`, atualização de versão antiga, bloqueio automático de downgrade e confirmação explícita no comando manual.
 - Limitação conhecida: a comparação de versões depende da declaração `local PLUGIN_VERSION = "X.Y.Z"` no arquivo `Amarillo.lua`.
 
+## Ciclo de vida da barra lateral e recarga redundante do histórico
+
+`AmarilloSidebarProvider.refresh()` escrevia em `this.view.webview.html` após pontos `await` sem verificar se a visualização ainda era a mesma ou já havia sido encerrada, podendo lançar erro ao fechar o painel e sobrescrever atualizações mais novas. Além disso, recriar o HTML perdia posição de rolagem e campos em preenchimento no formulário de Place Sync, e o recarregamento automático do histórico aberto repetia `/health`. O controle foi isolado em `SidebarLifecycleController` com revisão monotônica por refresh, guarda após cada `await`, persistência de rolagem/rascunho no estado do webview e reaproveitamento do `/health` da mesma atualização somente quando workspace, host e porta continuam iguais.
+
+- `tests/regression/extension/sidebar-lifecycle.test.ts` e `tests/regression/extension/history.test.ts` validam descarte após dispose/substituição, rejeição de respostas obsoletas, preservação de rolagem e formulário e reaproveitamento condicional de `/health`.
+- Limitação conhecida: os testes de script do webview executam em contexto `vm` simulado; comportamentos visuais de rolagem nativa do Electron continuam dependendo de validação manual no VS Code.
+
 ## Histórico sempre visível na barra lateral
 
 O painel exibia as prévias a cada atualização. O botão agora controla a consulta e a exibição dos detalhes. O teste `tests/regression/extension/history.test.ts` cobre a abertura, o fechamento, a atualização da barra e respostas atrasadas.

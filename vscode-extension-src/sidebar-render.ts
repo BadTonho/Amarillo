@@ -264,22 +264,44 @@ ${SIDEBAR_CSS}
       const historyContent = document.getElementById("history-content");
       let historyRequest = null;
       let revealHistory = false;
-      function showHistory(expanded) {
+      function getSavedState() {
+        const current = vscode.getState();
+        return current && typeof current === "object" ? current : {};
+      }
+      function updateSavedState(patch) {
+        vscode.setState({ ...getSavedState(), ...patch });
+      }
+      function showHistory(expanded, fromRefresh = false) {
         historyToggle.setAttribute("aria-expanded", String(expanded));
         historyToggle.textContent = expanded ? "Hide history" : "Show history";
         historyContent.hidden = !expanded;
         historyContent.textContent = expanded ? "Loading recent changes…" : "";
         historyRequest = expanded ? crypto.randomUUID() : null;
         if (expanded) {
-          vscode.postMessage({ type: "loadHistory", requestId: historyRequest });
+          vscode.postMessage({ type: "loadHistory", requestId: historyRequest, fromRefresh: Boolean(fromRefresh) });
         }
       }
       historyToggle.addEventListener("click", () => {
         const expanded = historyContent.hidden;
         revealHistory = expanded;
-        vscode.setState({ ...vscode.getState(), historyExpanded: expanded });
-        showHistory(expanded);
+        updateSavedState({ historyExpanded: expanded });
+        showHistory(expanded, false);
       });
+      if (typeof window.addEventListener === "function") {
+        let scrollSaveTimer = null;
+        window.addEventListener("scroll", () => {
+          const y = typeof window.scrollY === "number" ? window.scrollY : 0;
+          if (typeof setTimeout === "function") {
+            if (scrollSaveTimer) clearTimeout(scrollSaveTimer);
+            scrollSaveTimer = setTimeout(() => {
+              scrollSaveTimer = null;
+              updateSavedState({ scrollY: y });
+            }, 60);
+          } else {
+            updateSavedState({ scrollY: y });
+          }
+        });
+      }
       window.addEventListener("message", ({ data }) => {
         if (historyRequest && data?.type === "historyLoaded" && data.requestId === historyRequest) {
           historyRequest = null;
@@ -287,7 +309,10 @@ ${SIDEBAR_CSS}
           if (revealHistory) historyToggle.scrollIntoView({ block: "start" });
         }
       });
-      if (vscode.getState()?.historyExpanded) showHistory(true);
+      if (getSavedState().historyExpanded) showHistory(true, true);
+      if (typeof getSavedState().scrollY === "number" && getSavedState().scrollY > 0 && typeof window.scrollTo === "function") {
+        window.scrollTo(0, getSavedState().scrollY);
+      }
       const escapeText = (value) => String(value ?? "")
         .replace(/&/g, "&amp;")
         .replace(/</g, "&lt;")
@@ -397,7 +422,88 @@ ${SIDEBAR_CSS}
         status.hidden = !message;
       }
 
-      document.querySelectorAll("[data-place-sync-form]").forEach((form) => refreshPlaceSyncForm(form));
+      function savePlaceSyncDraft(form) {
+        const mode = form?.dataset?.placeSyncMode;
+        if (!mode) {
+          return;
+        }
+        const drafts = { ...(getSavedState().placeSyncForms || {}) };
+        drafts[mode] = {
+          projectId: form.querySelector("[data-place-sync-project]")?.value ?? "",
+          placeName: form.querySelector("[data-place-sync-place-name]")?.value ?? "",
+          placeId: form.querySelector("[data-place-sync-place-id]")?.value ?? "",
+          baseMaster: form.querySelector("[data-place-sync-master='base']")?.checked,
+          exclusiveMaster: form.querySelector("[data-place-sync-master='exclusive']")?.checked,
+          keepUnknowns: form.querySelector("[data-place-sync-keep-unknowns]")?.checked,
+          baseMountIds: checkedPlaceSyncMountIds(form, "base"),
+          exclusiveMountIds: checkedPlaceSyncMountIds(form, "exclusive")
+        };
+        updateSavedState({ placeSyncForms: drafts });
+      }
+
+      function clearPlaceSyncDraft(form) {
+        const mode = form?.dataset?.placeSyncMode;
+        if (!mode) {
+          return;
+        }
+        const drafts = { ...(getSavedState().placeSyncForms || {}) };
+        delete drafts[mode];
+        updateSavedState({ placeSyncForms: drafts });
+      }
+
+      function restorePlaceSyncDraft(form) {
+        const mode = form?.dataset?.placeSyncMode;
+        const draft = mode ? getSavedState().placeSyncForms?.[mode] : null;
+        if (!draft) {
+          return;
+        }
+        const projectSelect = form.querySelector("[data-place-sync-project]");
+        if (projectSelect && draft.projectId && Array.from(projectSelect.options || []).some((opt) => opt.value === draft.projectId)) {
+          projectSelect.value = draft.projectId;
+          refreshPlaceSyncForm(form);
+        }
+        const placeNameInput = form.querySelector("[data-place-sync-place-name]");
+        if (placeNameInput && typeof draft.placeName === "string") {
+          placeNameInput.value = draft.placeName;
+        }
+        const placeIdInput = form.querySelector("[data-place-sync-place-id]");
+        if (placeIdInput && typeof draft.placeId === "string") {
+          placeIdInput.value = draft.placeId;
+        }
+        const baseMaster = form.querySelector("[data-place-sync-master='base']");
+        if (baseMaster && typeof draft.baseMaster === "boolean") {
+          baseMaster.checked = draft.baseMaster;
+          syncPlaceSyncGroup(form, "base");
+        }
+        const exclusiveMaster = form.querySelector("[data-place-sync-master='exclusive']");
+        if (exclusiveMaster && typeof draft.exclusiveMaster === "boolean") {
+          exclusiveMaster.checked = draft.exclusiveMaster;
+          syncPlaceSyncGroup(form, "exclusive");
+        }
+        const keepUnknowns = form.querySelector("[data-place-sync-keep-unknowns]");
+        if (keepUnknowns && typeof draft.keepUnknowns === "boolean") {
+          keepUnknowns.checked = draft.keepUnknowns;
+        }
+        for (const [kind, ids] of [["base", draft.baseMountIds], ["exclusive", draft.exclusiveMountIds]]) {
+          if (!Array.isArray(ids)) continue;
+          const selected = new Set(ids);
+          form.querySelectorAll("[data-place-sync-kind='" + kind + "']").forEach((input) => {
+            input.checked = selected.has(input.value);
+          });
+        }
+      }
+
+      document.querySelectorAll("[data-place-sync-form]").forEach((form) => {
+        refreshPlaceSyncForm(form);
+        restorePlaceSyncDraft(form);
+      });
+
+      document.addEventListener("input", (event) => {
+        const form = event.target?.closest?.("[data-place-sync-form]");
+        if (form) {
+          savePlaceSyncDraft(form);
+        }
+      });
 
       document.addEventListener("change", (event) => {
         const form = event.target.closest("[data-place-sync-form]");
@@ -406,11 +512,13 @@ ${SIDEBAR_CSS}
         }
         if (event.target.matches("[data-place-sync-project]")) {
           refreshPlaceSyncForm(form);
+          savePlaceSyncDraft(form);
           return;
         }
         if (event.target.matches("[data-place-sync-master]")) {
           syncPlaceSyncGroup(form, event.target.dataset.placeSyncMaster);
         }
+        savePlaceSyncDraft(form);
       });
 
       document.addEventListener("submit", (event) => {
@@ -428,6 +536,7 @@ ${SIDEBAR_CSS}
         const baseMountIds = placeSyncPayloadIds(form, context, "base");
         const exclusiveMountIds = placeSyncPayloadIds(form, context, "exclusive");
         setPlaceSyncStatus(form, "");
+        clearPlaceSyncDraft(form);
         vscode.postMessage({
           type: "placeSyncApply",
           mode: form.dataset.placeSyncMode,

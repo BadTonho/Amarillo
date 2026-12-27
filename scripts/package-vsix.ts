@@ -29,6 +29,7 @@ const extensionFiles = [
   "project-discovery.js",
   "sidebar.js",
   "sidebar-activity.js",
+  "sidebar-controller.js",
   "sidebar-render.js",
   "sidebar-state.js",
   "sidebar-styles.js",

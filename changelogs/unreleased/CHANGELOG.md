@@ -33,6 +33,7 @@
 - A opção `amarillo.autoInstallPlugin` agora é verificada de forma centralizada tanto na ativação quanto ao iniciar a ponte (`Start Bridge`).
 - Versões mais recentes de `Amarillo.lua` já instaladas no Studio não são mais sobrescritas silenciosamente; retroceder de versão exige confirmação explícita no comando manual de instalação.
 
-### Histórico de sincronização
+### Histórico de sincronização e barra lateral
 
 - O painel começa com o histórico recolhido. Use **Show history** para consultar as dez últimas alterações e **Hide history** para ocultá-las. A barra lateral só solicita os detalhes quando o histórico está aberto.
+- A barra lateral agora valida a visualização e a revisão do pedido antes de aplicar atualizações assíncronas, descartando respostas antigas ou após encerramento do painel, preservando a posição de rolagem e os formulários em andamento durante atualizações, e reaproveitando o resultado de saúde da mesma atualização ao recarregar o histórico aberto para o mesmo workspace e endereço.

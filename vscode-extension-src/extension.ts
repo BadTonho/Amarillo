@@ -36,6 +36,7 @@ const {
 } = require("./sidebar");
 const { bridgeState } = require("./bridge-state");
 const { decidePluginInstallAction } = require("./plugin-install");
+const { SidebarLifecycleController } = require("./sidebar-controller");
 const { registerUpdates } = require("./updates");
 
 let outputChannel = null;
@@ -2008,31 +2009,57 @@ class AmarilloSidebarProvider {
 
   constructor(context) {
     this.context = context;
-    this.view = null;
-    this.hasRendered = false;
     this.visibleRefreshInFlight = null;
+    this.controller = new SidebarLifecycleController({
+      readRuntimeState: () => withSidebarTimeout(readSidebarRuntimeState(), SIDEBAR_STATE_TIMEOUT_MS, "Sidebar state"),
+      getSidebarState: (runtimeState) => getSidebarState(runtimeState),
+      renderLoadingHtml: () => renderSidebarHtml(buildSidebarLoadingState()),
+      renderStateHtml: (state) => renderSidebarHtml(state),
+      renderErrorHtml: (error) => renderSidebarHtml(buildSidebarErrorState(error)),
+      renderFatalHtml: (error) => renderSidebarFatalHtml(error),
+      getBridgeSettings: () => getBridgeSettings(),
+      fetchDaemonHealth: () => fetchDaemonHealth({ timeout: SIDEBAR_HEALTH_TIMEOUT_MS }),
+      daemonMatchesWorkspace: (settings, health) => daemonMatchesWorkspace(settings, health),
+      samePath: (left, right) => samePath(left, right),
+      fetchRecentActivity: (limit) => fetchRecentActivity(limit),
+      renderHistoryContent: (input) => renderHistoryContent(input),
+      errorMessage: (error) => sidebarErrorMessage(error),
+      log: (message) => log(message),
+      onRefreshCompleted: (durationMs) => log(`Sidebar refresh completed in ${durationMs}ms.`),
+      onRefreshFailed: (durationMs, reason) => log(`Sidebar refresh failed after ${durationMs}ms: ${reason}`)
+    });
+  }
+
+  get view() {
+    return this.controller.view;
+  }
+
+  set view(value) {
+    if (value) {
+      this.controller.attachView(value);
+    } else if (this.controller.view) {
+      this.controller.detachView(this.controller.view);
+    }
   }
 
   async resolveWebviewView(webviewView) {
-    this.view = webviewView;
+    this.controller.attachView(webviewView);
     webviewView.webview.options = {
       enableScripts: true
     };
-    webviewView.webview.html = renderSidebarHtml(buildSidebarLoadingState());
-    this.hasRendered = true;
+    this.view.webview.html = renderSidebarHtml(buildSidebarLoadingState());
+    this.controller.hasRendered = true;
 
     webviewView.webview.onDidReceiveMessage((message) => {
       void this.handleMessage(message);
     });
 
     webviewView.onDidDispose(() => {
-      if (this.view === webviewView) {
-        this.view = null;
-      }
+      this.controller.detachView(webviewView);
     });
 
     webviewView.onDidChangeVisibility(() => {
-      if (!this.view) {
+      if (this.view !== webviewView) {
         return;
       }
       if (!webviewView.visible) {
@@ -2076,53 +2103,11 @@ class AmarilloSidebarProvider {
   }
 
   async refresh(runtimeState: SidebarRuntimeState | null = null) {
-    if (!this.view) {
-      return null;
-    }
-    const startedAt = Date.now();
-    if (!this.hasRendered) {
-      this.view.webview.html = renderSidebarHtml(buildSidebarLoadingState());
-      this.hasRendered = true;
-    }
-
-    try {
-      const effectiveRuntimeState = runtimeState
-        || await withSidebarTimeout(readSidebarRuntimeState(), SIDEBAR_STATE_TIMEOUT_MS, "Sidebar state");
-      const state = await getSidebarState(effectiveRuntimeState);
-      this.view.webview.html = renderSidebarHtml(state);
-      this.hasRendered = true;
-      log(`Sidebar refresh completed in ${Date.now() - startedAt}ms.`);
-      return effectiveRuntimeState;
-    } catch (error) {
-      const reason = sidebarErrorMessage(error);
-      log(`Sidebar refresh failed after ${Date.now() - startedAt}ms: ${reason}`);
-      try {
-        this.view.webview.html = renderSidebarHtml(buildSidebarErrorState(error));
-      } catch (renderError) {
-        this.view.webview.html = renderSidebarFatalHtml(renderError);
-      }
-      this.hasRendered = true;
-      return null;
-    }
+    return this.controller.refresh(runtimeState);
   }
 
-  async loadHistory(requestId: string) {
-    const view = this.view;
-    if (!view) return;
-    let html: string;
-    try {
-      const settings = getBridgeSettings();
-      const health = await fetchDaemonHealth({ timeout: SIDEBAR_HEALTH_TIMEOUT_MS });
-      if (!health?.ok || !health.workspaceRoot || !daemonMatchesWorkspace(settings, health)) {
-        throw new Error("Connect the bridge to this workspace to view its history.");
-      }
-      html = renderHistoryContent({ entries: await fetchRecentActivity(10) });
-    } catch (error) {
-      html = renderHistoryContent({ error: sidebarErrorMessage(error) });
-    }
-    if (this.view === view) {
-      await view.webview.postMessage({ type: "historyLoaded", requestId, html });
-    }
+  async loadHistory(requestId: string, options: { fromRefresh?: boolean } = {}) {
+    return this.controller.loadHistory(requestId, options);
   }
 
   async handleMessage(message) {
@@ -2132,7 +2117,8 @@ class AmarilloSidebarProvider {
 
     if (message.type === "loadHistory" && typeof message.requestId === "string") {
       // Updating just this section preserves scroll position and in-progress forms.
-      await this.loadHistory(message.requestId).catch(error => log(sidebarErrorMessage(error)));
+      await this.loadHistory(message.requestId, { fromRefresh: message.fromRefresh === true })
+        .catch(error => log(sidebarErrorMessage(error)));
       return;
     }
     try {
