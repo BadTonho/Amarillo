@@ -195,7 +195,13 @@ async function handleStudioRoutes(app, request, response, requestUrl) {
       jsonResponse(response, statusCode, { ok: false, code, error: message }, request);
       return true;
     }
-    jsonResponse(response, 200, { ok: true });
+    const diskWritePending = Boolean(app.pendingStudioWrites?.has(body.sessionId));
+    jsonResponse(response, 200, {
+      ok: true,
+      received: true,
+      persisted: !diskWritePending,
+      diskWritePending
+    });
     return true;
   }
 

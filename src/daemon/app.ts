@@ -2179,7 +2179,7 @@ class PluginRobloxApp {
     session.filePatchBatch.clear();
   }
 
-  clearSessionRuntimeState(session) {
+  clearSessionRuntimeState(session: RuntimeSession | null, reason = "Studio session closed.") {
     if (!session) {
       return;
     }
@@ -2198,12 +2198,14 @@ class PluginRobloxApp {
     for (const command of session.inFlightCommands.values()) {
       this.clearCommandSyncGuard(command);
     }
-    for (const deferred of session.pendingResponses.values()) {
-      clearTimeout(deferred.timeout);
-    }
+    const pendingDeferreds = Array.from(session.pendingResponses.values());
     session.pendingResponses.clear();
     session.inFlightCommands.clear();
     session.pendingCommands = [];
+    for (const deferred of pendingDeferreds) {
+      clearTimeout(deferred.timeout);
+      deferred.reject(new Error(reason));
+    }
     const pollWaiter = session._pollWaiter;
     session._pollWaiter = null;
     if (pollWaiter) {
@@ -2212,7 +2214,7 @@ class PluginRobloxApp {
   }
 
   reclaimStudioSession(session: RuntimeSession, selection: ProjectSelection, placeId, options: SessionOpenOptions = {}) {
-    this.clearSessionRuntimeState(session);
+    this.clearSessionRuntimeState(session, "Studio session was reclaimed by another window.");
     session.placeId = Number(placeId || 0);
     session.placeName = normalizePlaceName(options.placeName);
     session.createdAt = new Date().toISOString();
@@ -3106,7 +3108,7 @@ class PluginRobloxApp {
       }
       if (!options.studioInstanceId || !existing.studioInstanceId || existing.studioInstanceId === options.studioInstanceId) {
         if (options.connectionState && existing.connectionState !== "ready") {
-          this.clearSessionRuntimeState(existing);
+          this.clearSessionRuntimeState(existing, "Studio session reconnected.");
           existing.createdAt = new Date().toISOString();
           existing.lastCommandError = null;
           existing.destructiveConfirmationPending = false;
@@ -3351,14 +3353,54 @@ class PluginRobloxApp {
     };
   }
 
-  closeSession(sessionId) {
+  async closeSession(sessionId, options: { flushTimeoutMs?: number } = {}) {
     const session = this.sessions.get(sessionId);
     if (!session) {
-      return false;
+      return {
+        ok: false,
+        closed: false,
+        flushed: false,
+        timedOut: false,
+        error: null
+      };
     }
-    this.clearSessionRuntimeState(session);
-    this.sessions.delete(sessionId);
-    return true;
+    if (session._closePromise) {
+      return session._closePromise;
+    }
+
+    const flushTimeoutMs = Number.isFinite(Number(options.flushTimeoutMs)) && Number(options.flushTimeoutMs) > 0
+      ? Number(options.flushTimeoutMs)
+      : 5000;
+
+    session._closePromise = (async () => {
+      this.clearSessionRuntimeState(session, "Studio session closed.");
+      const flushResult = await this.studioSnapshotWriter.flushSession(sessionId, flushTimeoutMs);
+      if (!flushResult.ok) {
+        const code = flushResult.timedOut ? "SESSION-CLOSE-FLUSH-TIMEOUT" : "SESSION-CLOSE-FLUSH-ERROR";
+        this.recordError({
+          component: "daemon",
+          severity: "error",
+          code,
+          message: flushResult.error || "Failed to flush Studio snapshot writes before closing session.",
+          sessionId,
+          projectId: session.projectId,
+          context: {
+            timedOut: flushResult.timedOut,
+            flushTimeoutMs
+          }
+        });
+      }
+      this.sessions.delete(sessionId);
+      return {
+        ok: flushResult.ok,
+        closed: true,
+        flushed: flushResult.flushed,
+        timedOut: flushResult.timedOut,
+        error: flushResult.error
+      };
+    })();
+
+    return session._closePromise;
   }
 
   ensureSessionSyncState(session) {

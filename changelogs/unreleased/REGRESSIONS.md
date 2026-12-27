@@ -19,6 +19,13 @@ Quando um novo snapshot chegava enquanto uma gravação anterior ainda estava em
 - `tests/regression/synchronization/snapshot-writer.test.ts` usa barreiras determinísticas para entregar uma terceira revisão durante a gravação da segunda, conferindo o conteúdo em disco, o hash confirmado e a nova tentativa após erro transitório de gravação.
 - Limitação conhecida: usa o gravador assíncrono em diretório temporário com barreira injetada; cenários de travamento de arquivo pelo sistema operacional ou antivírus continuam dependendo da repetição pelo cliente.
 
+## Desconexão descartava gravações pendentes e deixava comandos sem resposta
+
+Ao chamar `/session/close` logo após receber um snapshot automático do Studio, a sessão era removida antes do fim do debounce de gravação e o gravador descartava o trabalho com `no_session`. No mesmo fluxo (e em reconexões ou troca de janela), `clearSessionRuntimeState()` cancelava os temporizadores de `pendingResponses` e limpava a coleção sem rejeitar as promessas pendentes. `closeSession()` agora rejeita imediatamente comandos pendentes, drena a gravação da sessão com prazo antes de remover a sessão e devolve erro explícito (`500`/`504`) em caso de falha de disco ou timeout; `clearSessionRuntimeState()` rejeita todas as operações pendentes em encerramento, reconexão e troca de janela.
+
+- `tests/regression/synchronization/session-lifecycle.test.ts` cobre fechamento via `/session/close` com escrita pendente, erro de disco, timeout de flush, diferenciação entre recebimento e persistência e rejeição de `get_tree` em fechamento, troca de janela e reconexão.
+- Limitação conhecida: se o processo do Studio encerrar abruptamente sem chamar `/session/close`, a persistência continua dependendo da conclusão normal do debounce no daemon.
+
 ## Histórico sempre visível na barra lateral
 
 O painel exibia as prévias a cada atualização. O botão agora controla a consulta e a exibição dos detalhes. O teste `tests/regression/extension/history.test.ts` cobre a abertura, o fechamento, a atualização da barra e respostas atrasadas.

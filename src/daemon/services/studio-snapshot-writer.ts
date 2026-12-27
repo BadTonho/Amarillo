@@ -293,6 +293,67 @@ class StudioSnapshotWriter {
     return job.promise;
   }
 
+  async flushSession(sessionId, timeoutMs = 5000) {
+    const job = this.pendingWrites.get(sessionId);
+    if (!job) {
+      return {
+        ok: true,
+        flushed: false,
+        timedOut: false,
+        error: null
+      };
+    }
+
+    const effectiveTimeoutMs = Number.isFinite(Number(timeoutMs)) && Number(timeoutMs) > 0
+      ? Number(timeoutMs)
+      : 5000;
+    const flushPromise = this.flush(sessionId);
+    let timedOut = false;
+    let timer: NodeJS.Timeout | null = null;
+
+    await Promise.race([
+      flushPromise,
+      new Promise<void>((resolve) => {
+        timer = setTimeout(() => {
+          timedOut = true;
+          resolve();
+        }, effectiveTimeoutMs);
+        if (typeof timer.unref === "function") {
+          timer.unref();
+        }
+      })
+    ]);
+
+    if (timer) {
+      clearTimeout(timer);
+    }
+
+    if (timedOut) {
+      return {
+        ok: false,
+        flushed: false,
+        timedOut: true,
+        error: `Timed out waiting ${effectiveTimeoutMs}ms to flush pending Studio snapshot writes.`
+      };
+    }
+
+    if (job.lastError) {
+      return {
+        ok: false,
+        flushed: false,
+        timedOut: false,
+        error: job.lastError.message || String(job.lastError)
+      };
+    }
+
+    return {
+      ok: true,
+      flushed: true,
+      timedOut: false,
+      error: null
+    };
+  }
+
   async drain(timeoutMs = 5000) {
     const jobs = Array.from(this.pendingWrites.values());
     if (jobs.length === 0) {

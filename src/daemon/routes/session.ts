@@ -31,8 +31,28 @@ async function handleSessionRoutes(app, request, response, requestUrl) {
       jsonResponse(response, 401, { ok: false, code: "UNAUTHORIZED", error: "Missing or invalid Studio session token." }, request);
       return true;
     }
+    const result = await app.closeSession(body.sessionId, {
+      flushTimeoutMs: body.flushTimeoutMs
+    });
+    if (!result.closed) {
+      jsonResponse(response, 200, { ok: false });
+      return true;
+    }
+    if (!result.ok) {
+      jsonResponse(response, result.timedOut ? 504 : 500, {
+        ok: false,
+        closed: true,
+        flushed: false,
+        timedOut: result.timedOut,
+        code: result.timedOut ? "DISK_FLUSH_TIMEOUT" : "DISK_WRITE_FAILED",
+        error: result.error || "Failed to persist pending Studio changes before closing session."
+      }, request);
+      return true;
+    }
     jsonResponse(response, 200, {
-      ok: app.closeSession(body.sessionId)
+      ok: true,
+      closed: true,
+      flushed: result.flushed
     });
     return true;
   }
