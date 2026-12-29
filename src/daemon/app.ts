@@ -1,7 +1,7 @@
 "use strict";
 
 import type { Server as HttpServer } from "node:http";
-import type { FSWatcher } from "node:fs";
+import type { Dirent, FSWatcher } from "node:fs";
 import type { ConnectionOfferStatus } from "./contracts/connection";
 import type {
   ActivityChangeInput,
@@ -172,6 +172,7 @@ const PRIVILEGED_ACTION_RATE_LIMIT = 20;
 const PRIVILEGED_ACTION_RATE_WINDOW_MS = 1000;
 const HTTP_SHUTDOWN_TIMEOUT_MS = 5000;
 const ACTIVITY_STATE_MAX_TEXT_BYTES = 8 * 1024 * 1024;
+const ACTIVITY_INDEX_SLICE_MS = 8;
 const SYNC_COMMAND_TYPES = new Set(["apply_project_tree", "apply_file_patch"]);
 const DESTRUCTIVE_ACTION_TYPES = new Set(["modify_property", "create_instance", "delete_instance", "insert_model"]);
 const PLACE_SYNC_BASE_DISABLED_PATH_KEY = "$amarilloDisabledPath";
@@ -870,20 +871,17 @@ function normalizeStudioInstancePathSegments(instancePath) {
     .filter((segment) => segment.length > 0 && segment !== "game" && segment !== "DataModel");
 }
 
-function collectFilesRecursive(dirPath, results = []) {
-  if (!fs.existsSync(dirPath)) {
-    return results;
-  }
+function collectFilesRecursive(dirPath, directories?: Map<string, Dirent[]>, results: string[] = []) {
   let entries;
   try {
-    entries = fs.readdirSync(dirPath, { withFileTypes: true });
+    entries = directories?.get(path.resolve(dirPath)) ?? fs.readdirSync(dirPath, { withFileTypes: true });
   } catch (_error) {
     return results;
   }
   for (const entry of entries) {
     const fullPath = path.join(dirPath, entry.name);
     if (entry.isDirectory()) {
-      collectFilesRecursive(fullPath, results);
+      collectFilesRecursive(fullPath, directories, results);
     } else if (entry.isFile()) {
       results.push(fullPath);
     }
@@ -939,6 +937,9 @@ class PluginRobloxApp {
   activityFileState: Map<string, ActivityFileInfo>;
   activityFileStateTextBytes: number;
   activityKnownFiles: Set<string>;
+  private pendingActivityFiles = new Map<string, string>();
+  private activityIndexTimer: NodeJS.Immediate | null = null;
+  private activityTextCursor: Iterator<ActivityFileInfo> | null = null;
   mcpShield: McpShieldState;
   recentUnauthorizedHttpRequests: Map<string, number>;
   rateLimiter: RateLimiterLike;
@@ -1143,7 +1144,7 @@ class PluginRobloxApp {
   }
 
   async start() {
-    this.refreshWorkspace();
+    this.refreshWorkspace({ deferActivityContents: true });
     if (!this.port) {
       this.port = Number(this.config.plugin.daemonPort || this.config.argon.port || 8323);
     }
@@ -1153,7 +1154,6 @@ class PluginRobloxApp {
     if (!isLoopbackHost(this.host) && !this.bridgeToken) {
       throw new Error("A bridge token is required when the daemon listens outside loopback.");
     }
-    this.startWatchers();
     this.httpServer = http.createServer((request, response) => {
       this.handleHttp(request, response).catch((error) => {
         this.recordError({
@@ -1213,6 +1213,8 @@ class PluginRobloxApp {
       process.stderr.write(`Port ${this.port} in use, using port ${actualPort}\n`);
       this.port = actualPort;
     }
+    this.startWatchers();
+    this.indexActivityContents(true);
   }
 
   async stop() {
@@ -1224,6 +1226,7 @@ class PluginRobloxApp {
 
   async performStop() {
     this.shuttingDown = true;
+    this.cancelActivityIndex();
 
     // Stop accepting file-system events
     for (const watcher of this.fileWatchers) {
@@ -1776,14 +1779,17 @@ class PluginRobloxApp {
     return this.mcpAuditLog.add(entry);
   }
 
-  refreshWorkspace() {
+  refreshWorkspace({ deferActivityContents = false } = {}) {
     const previousDefaultProjectId = this.defaultProjectId;
     const config = readWorkspaceConfig(this.workspaceRoot);
     this.config = config;
     if (!this.autoSyncToStudioExplicit) {
       this.autoSyncToStudio = coerceBoolean(this.config.plugin.autoSyncToStudio, DEFAULT_AUTO_SYNC_TO_STUDIO);
     }
-    const projectCatalog = loadWorkspaceProjectCatalog(this.workspaceRoot);
+    // Reuse directory listings only within this refresh. Mounts outside discovery
+    // (including ignored directories) still get their own filesystem walk.
+    const directories = new Map<string, Dirent[]>();
+    const projectCatalog = loadWorkspaceProjectCatalog(this.workspaceRoot, directories);
     this.allProjects = projectCatalog.allProjects;
     this.projects = projectCatalog.selectableProjects;
     this.projectCatalogIssues = [
@@ -1796,7 +1802,7 @@ class PluginRobloxApp {
       this.pendingPlaceSetup = null;
     }
     this.reportProjectCatalogIssues();
-    this.refreshActivityKnownFiles();
+    this.refreshActivityKnownFiles(directories, deferActivityContents);
     this.ensureInstructionsFile();
     this.lastWorkspaceRefresh = new Date().toISOString();
   }
@@ -1855,10 +1861,11 @@ class PluginRobloxApp {
     }
   }
 
-  refreshActivityKnownFiles() {
-    const perfStartedAt = performance.now();
+  refreshActivityKnownFiles(directories?: Map<string, Dirent[]>, deferContents = false) {
+    this.cancelActivityIndex();
     this.activityKnownFiles.clear();
     this.activityFileState.clear();
+    this.activityTextCursor = null;
     this.activityFileStateTextBytes = 0;
 
     const mountPathsByKey = new Map<string, string>();
@@ -1889,25 +1896,58 @@ class PluginRobloxApp {
       }
     }
 
-    const seenFileKeys = new Set<string>();
     for (const rootPath of rootsToWalk) {
-      for (const filePath of collectFilesRecursive(rootPath)) {
+      for (const filePath of collectFilesRecursive(rootPath, directories)) {
         const normalized = normalizeFsPath(filePath);
         const fileKey = this.diskWriteSuppressionKey(normalized);
-        if (seenFileKeys.has(fileKey)) {
+        if (this.pendingActivityFiles.has(fileKey)) {
           continue;
         }
-        seenFileKeys.add(fileKey);
+        this.pendingActivityFiles.set(fileKey, normalized);
         this.activityKnownFiles.add(normalized);
+      }
+    }
+    if (!deferContents) {
+      this.indexActivityContents(false);
+    }
+  }
+
+  private cancelActivityIndex() {
+    if (this.activityIndexTimer) clearImmediate(this.activityIndexTimer);
+    this.activityIndexTimer = null;
+    this.pendingActivityFiles.clear();
+  }
+
+  // Never take the new contents as the baseline while a watcher event is debounced.
+  skipPendingActivityRead(filePath: string) {
+    if (this.pendingActivityFiles.size) {
+      this.pendingActivityFiles.delete(this.diskWriteSuppressionKey(filePath));
+    }
+  }
+
+  private indexActivityContents(background: boolean) {
+    const perfStartedAt = performance.now();
+    const files = this.pendingActivityFiles.entries();
+    const readBatch = () => {
+      this.activityIndexTimer = null;
+      const deadline = performance.now() + ACTIVITY_INDEX_SLICE_MS;
+      for (const [key, normalized] of files) {
+        this.pendingActivityFiles.delete(key);
         const info = getFileInfo(normalized, { includeText: true });
         if (info?.hash) {
           this.setActivityFileState(normalized, info);
         }
+        if (background && performance.now() >= deadline && this.pendingActivityFiles.size) {
+          this.activityIndexTimer = setImmediate(readBatch);
+          return;
+        }
       }
-    }
-
-    if (typeof this.recordPerformance === "function") {
       this.recordPerformance("activity_index.refresh.duration", performance.now() - perfStartedAt);
+    };
+    if (background) {
+      this.activityIndexTimer = setImmediate(readBatch);
+    } else {
+      readBatch();
     }
   }
 
@@ -1931,10 +1971,12 @@ class PluginRobloxApp {
     if (this.activityFileStateTextBytes <= ACTIVITY_STATE_MAX_TEXT_BYTES) {
       return;
     }
-    for (const [candidatePath, candidateInfo] of this.activityFileState) {
-      if (this.activityFileStateTextBytes <= ACTIVITY_STATE_MAX_TEXT_BYTES) {
-        break;
-      }
+    // Keep the FIFO cursor across evictions instead of rescanning truncated entries.
+    this.activityTextCursor ??= this.activityFileState.values();
+    while (this.activityFileStateTextBytes > ACTIVITY_STATE_MAX_TEXT_BYTES) {
+      const next = this.activityTextCursor.next();
+      if (next.done) break;
+      const candidateInfo = next.value;
       if (typeof candidateInfo.text !== "string") {
         continue;
       }
@@ -2028,6 +2070,7 @@ class PluginRobloxApp {
       newText: typeof newInfo?.text === "string" ? newInfo.text : undefined
     });
 
+    this.skipPendingActivityRead(normalized);
     if (record.action === "delete") {
       this.removeActivityFileState(normalized);
       this.activityKnownFiles.delete(normalized);
@@ -2059,7 +2102,7 @@ class PluginRobloxApp {
 
     if (!previousInfo && nextInfo) {
       action = wasKnown ? "modify" : "create";
-    } else if (previousInfo && !nextInfo) {
+    } else if ((previousInfo || wasKnown) && !nextInfo) {
       action = "delete";
     } else if (previousInfo && nextInfo && (previousInfo.hash !== nextInfo.hash || previousInfo.size !== nextInfo.size)) {
       action = "modify";

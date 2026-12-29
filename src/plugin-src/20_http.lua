@@ -210,7 +210,11 @@ local function fetchProjectsCatalog()
 end
 
 local function fetchDaemonHealth()
+	local endpoint = baseUrl()
 	local ok, response = request("GET", "/health")
+	if endpoint ~= baseUrl() then
+		return false, "Endpoint changed"
+	end
 	if not ok then
 		state.workspaceRoot = nil
 		state.workspaceName = nil

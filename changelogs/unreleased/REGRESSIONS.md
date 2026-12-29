@@ -1,3 +1,16 @@
+## Porta indisponível durante a indexação inicial
+
+Em projetos grandes, a extensão exibia a ponte como offline e o Studio recebia `ConnectFail` enquanto o serviço lia arquivos e calculava hashes do histórico. Cada reinício repetia esse trabalho. A descoberta de projetos agora fornece também a listagem de pastas para o histórico. A ponte identifica os caminhos existentes antes de abrir a porta e lê os conteúdos em lotes após começar a escutar. Eventos do watcher e gravações do Studio retiram os caminhos afetados da fila. O descarte de texto acima de 8 MiB retoma a leitura na posição anterior. O painel distingue inicialização de indisponibilidade.
+
+- `tests/regression/connection/bridge.test.ts` verifica a abertura da porta antes de calcular os hashes, uma única leitura da pasta, alterações e exclusões antes da indexação, `/health`, criação de oferta e cancelamento ao encerrar. `tests/regression/synchronization/activity-indexing.test.ts` verifica o descarte de texto e a renovação do índice. `tests/extension-routes.test.ts` verifica a indicação de inicialização no código gerado.
+- Em uma medição local com 4.001 arquivos fictícios, a abertura da porta passou de 3.628 ms para 231 ms. A descoberta dos projetos ainda depende do disco. Uma edição ou exclusão anterior à primeira leitura pode ficar sem texto anterior para comparação ou reversão.
+
+## Tentativas repetidas enquanto a ponte inicia
+
+O Studio consultava `/studio/poll` mesmo quando `fetchDaemonHealth` devolvia falha, pois verificava apenas se a chamada protegida por `pcall` terminou sem exceção. Cada clique em **Connect** também gerava um novo aviso para a mesma indisponibilidade. O plugin agora verifica os dois resultados, compartilha a tentativa manual, repete apenas `ConnectFail` por até 90 segundos e cancela a espera ao desconectar ou trocar de projeto ou endereço.
+
+- `tests/plugin-version.test.ts` verifica essas condições no código Luau gerado. O teste não executa o cliente HTTP do Studio. Uma chamada HTTP em curso pode terminar depois do prazo.
+
 ## Conexão recusada durante a inicialização
 
 Ao clicar em Start Bridge enquanto o serviço ainda iniciava, a extensão podia enviar uma solicitação antes de a porta aceitar conexões. A extensão agora compartilha a tentativa entre cliques e aguarda até 90 segundos pela resposta do serviço.

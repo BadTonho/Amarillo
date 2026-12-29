@@ -7,6 +7,21 @@ const nodeFs = require("node:fs");
 const { PluginRobloxApp } = require("../../../src/daemon/app");
 const { createTempDirectory } = require("../../helpers/test-temp");
 
+test("the activity cache keeps evicting the oldest text after replacements and refreshes", () => {
+  const app = new PluginRobloxApp({ workspaceRoot: createTempDirectory("amarillo-activity-cache-") });
+  const info = { hash: "hash", text: "x".repeat(1024 * 1024) };
+  for (let pass = 0; pass < 2; pass++) {
+    app.refreshActivityKnownFiles();
+    for (let i = 0; i < 10; i++) app.setActivityFileState(String(i), info);
+    app.setActivityFileState("2", info);
+    app.setActivityFileState("10", info);
+    assert.equal(app.activityFileStateTextBytes, 8 * 1024 * 1024);
+    assert.equal(app.activityFileState.get("0").textTruncated, true);
+    assert.equal(app.activityFileState.get("3").textTruncated, true);
+    assert.equal(app.activityFileState.get("2").text, info.text);
+  }
+});
+
 test("refreshActivityKnownFiles deduplicates shared mounts across base and derived projects", (t) => {
   const workspace = createTempDirectory("amarillo-activity-dedup-");
   const sharedDir = path.join(workspace, "sync", "ReplicatedStorage");

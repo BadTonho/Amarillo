@@ -62,6 +62,18 @@ test("Roblox plugin enriches and retries structured error reports", () => {
   assert.match(pluginSource, /studioInstanceId = state\.studioInstanceId/);
 });
 
+test("Studio retries ConnectFail once per attempt and gates offer polling on actual health", () => {
+  const connect = pluginSource.slice(pluginSource.indexOf("function connectSession()"), pluginSource.indexOf("function declinePendingConnection()"));
+  assert.match(connect, /if state\.connectAttempt or state\.pendingConnectionContext then\s+return/);
+  assert.match(connect, /deadline = now\(\) \+ 90/);
+  assert.match(connect, /while state\.connectAttempt == attempt do[\s\S]+pcall\(fetchDaemonHealth\)/);
+  assert.match(connect, /"ConnectFail"[\s\S]+now\(\) >= attempt\.deadline[\s\S]+task\.wait\(OFFER_RETRY_POLL_INTERVAL\)/);
+  assert.ok(connect.indexOf("reportPluginError(") > connect.indexOf("state.connectAttempt = nil"));
+  assert.match(pluginSource, /function disconnectSession\(\)\s+state\.connectAttempt = nil/);
+  assert.match(pluginSource, /if endpointChanged or projectChanged then\s+state\.connectAttempt = nil/);
+  assert.match(watcherSource, /local callOk, healthOk = pcall\(fetchDaemonHealth\)[\s\S]+elseif callOk and healthOk then\s+state\.watchers\.consecutiveOfferFailures = 0\s+local reqOk, reqResponse = state\.uiActions\.pollConnectionOffer\(\)/);
+});
+
 test("Roblox plugin classifies Script snapshots by RunContext", () => {
   const helperStart = pluginSource.indexOf("function scriptFileKind(instance)");
   const localScriptCheck = pluginSource.indexOf("instance:IsA(\"LocalScript\")", helperStart);

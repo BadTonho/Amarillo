@@ -136,15 +136,16 @@ function createConfigIssue(code, filePath, workspaceRoot, message, details: any 
   };
 }
 
-function collectProjectFiles(rootDir, results = []) {
+function collectProjectFiles(rootDir, results = [], directories?: Map<string, import("node:fs").Dirent[]>) {
   const entries = fs.readdirSync(rootDir, { withFileTypes: true });
+  directories?.set(path.resolve(rootDir), entries);
   for (const entry of entries) {
     const fullPath = path.join(rootDir, entry.name);
     if (entry.isDirectory()) {
       if (isIgnoredProjectDiscoveryDirectoryName(entry.name)) {
         continue;
       }
-      collectProjectFiles(fullPath, results);
+      collectProjectFiles(fullPath, results, directories);
       continue;
     }
     if (entry.isFile() && entry.name.endsWith(PROJECT_SUFFIX)) {
@@ -432,7 +433,7 @@ function buildResolvedProject(descriptor, parentProject, workspaceRoot) {
   };
 }
 
-function loadWorkspaceProjectCatalog(workspaceRoot) {
+function loadWorkspaceProjectCatalog(workspaceRoot, directories?: Map<string, import("node:fs").Dirent[]>) {
   const issues = [];
   const issueKeys = new Set();
 
@@ -444,10 +445,10 @@ function loadWorkspaceProjectCatalog(workspaceRoot) {
     issues.push(issue);
   }
 
-  let projectFiles = collectProjectFiles(workspaceRoot);
+  let projectFiles = collectProjectFiles(workspaceRoot, [], directories);
   if (projectFiles.length === 0) {
     createDefaultProject(workspaceRoot);
-    projectFiles = collectProjectFiles(workspaceRoot);
+    projectFiles = collectProjectFiles(workspaceRoot, [], directories);
   }
 
   const descriptors = [];

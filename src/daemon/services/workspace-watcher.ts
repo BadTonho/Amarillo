@@ -85,6 +85,9 @@ class WorkspaceWatcher {
         return;
       }
 
+      if (isRelevantWorkspaceFile(normalized)) {
+        this.app.skipPendingActivityRead(path.join(this.app.workspaceRoot, normalized));
+      }
       pendingEvents.set(normalized, {
         eventType: String(eventType || "change"),
         normalized

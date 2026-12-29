@@ -1057,6 +1057,7 @@ async function getSidebarState(runtimeState: SidebarRuntimeState | null = null) 
   const settingsError = sidebarRuntime.settingsError || null;
 
   const running = Boolean(health?.ok);
+  const starting = !running && bridgeState.startInProgress;
   const workspaceMatches = daemonMatchesWorkspace(settings, health);
   const sessions = workspaceMatches && Array.isArray(health?.sessions) ? health.sessions : [];
   const readySessions = readySessionsFromHealth({ sessions });
@@ -1081,7 +1082,7 @@ async function getSidebarState(runtimeState: SidebarRuntimeState | null = null) 
   if (settingsError) {
     workspaceNotes.push(`Workspace settings failed: ${settingsError}`);
   }
-  if (healthError) {
+  if (healthError && !starting) {
     workspaceNotes.push(`Bridge health check failed: ${healthError}`);
   }
   if (sidebarRuntime.projectsError) {
@@ -1099,6 +1100,8 @@ async function getSidebarState(runtimeState: SidebarRuntimeState | null = null) 
         : (activeSession.studioContactState === "critical"
           ? "danger"
           : (activeSession.studioContactState === "stale" ? "warning" : "success")));
+  } else if (starting) {
+    statusTone = "info";
   } else if (!running) {
     statusTone = "danger";
   } else if (!workspaceMatches || connectionOffer?.status === "declined") {
@@ -1205,6 +1208,10 @@ async function getSidebarState(runtimeState: SidebarRuntimeState | null = null) 
       createSidebarFact("Place", `${pendingPlaceSetup.placeName || "Unknown"} (${pendingPlaceSetup.placeId || 0})`, "warning"),
       createSidebarFact("Project", String(pendingPlaceSetup.suggestedProjectId || "-"), "warning")
     );
+  } else if (starting) {
+    sessionTone = "info";
+    sessionBadge = "Starting";
+    sessionMessage = "Waiting for the local bridge. Studio will receive a connection request when it is ready.";
   } else if (connectionOffer) {
     sessionTone = connectionOffer.status === "declined" ? "warning" : "info";
     sessionBadge = handshakeStatusLabel(connectionOffer);
@@ -1269,7 +1276,7 @@ async function getSidebarState(runtimeState: SidebarRuntimeState | null = null) 
 
   return {
     status: {
-      title: running ? "Bridge online" : "Bridge offline",
+      title: running ? "Bridge online" : starting ? "Bridge starting" : "Bridge offline",
       version: extensionVersion(),
       tone: sidebarTone(statusTone),
       endpoint: settings ? `${settings.host}:${settings.port}` : "no workspace",
@@ -1284,7 +1291,11 @@ async function getSidebarState(runtimeState: SidebarRuntimeState | null = null) 
       facts: sessionFacts,
       actions: sessionActions
     },
-    placeSync: buildSidebarPlaceSyncState({
+    placeSync: starting ? {
+      enabled: false,
+      title: "Place Sync",
+      description: "Waiting for the bridge to start."
+    } : buildSidebarPlaceSyncState({
       running,
       workspaceMatches,
       pendingPlaceSetup,
@@ -1327,7 +1338,7 @@ async function getSidebarState(runtimeState: SidebarRuntimeState | null = null) 
         title: "Bridge",
         description: "Daemon control and quick diagnostics.",
         actions: [
-          createSidebarAction("Start Bridge", "amarillo.startBridge", "primary"),
+          ...(starting ? [] : [createSidebarAction("Start Bridge", "amarillo.startBridge", "primary")]),
           createSidebarAction("Stop Bridge", "amarillo.stopBridge"),
           createSidebarAction("Healthcheck", "amarillo.healthcheck"),
           createSidebarAction("Doctor", "amarillo.doctor"),
@@ -2583,7 +2594,10 @@ async function repairExistingWorkspaceMcpOnActivate(context) {
 }
 
 function startBridge(context, options: BridgeStartOptions = {}) {
-  return bridgeState.startOnce(() => runBridgeStart(context, options));
+  return bridgeState.startOnce(() => {
+    refreshSidebar();
+    return runBridgeStart(context, options).finally(refreshSidebar);
+  });
 }
 
 async function runBridgeStart(context, options: BridgeStartOptions) {

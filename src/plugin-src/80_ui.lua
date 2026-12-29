@@ -128,6 +128,9 @@ local function connectSession()
 		appendLog("A session is already connected. Use Disconnect before opening another one.")
 		return
 	end
+	if state.connectAttempt or state.pendingConnectionContext then
+		return
+	end
 	local parsedPort = normalizePort(state.port)
 	if not parsedPort then
 		updateStatus("invalid port")
@@ -136,7 +139,26 @@ local function connectSession()
 	end
 	state.port = parsedPort
 	updateEndpointSummary()
-	local healthOk, health = fetchDaemonHealth()
+	local attempt = { deadline = now() + 90 }
+	state.connectAttempt = attempt
+	updateStatus("waiting for daemon")
+	local healthOk, health
+	while state.connectAttempt == attempt do
+		local callOk, ok, response = pcall(fetchDaemonHealth)
+		if state.connectAttempt ~= attempt then
+			return
+		end
+		healthOk = callOk and ok
+		health = callOk and response or ok
+		if healthOk or not string.find(tostring(health), "ConnectFail", 1, true) or now() >= attempt.deadline then
+			break
+		end
+		task.wait(OFFER_RETRY_POLL_INTERVAL)
+	end
+	if state.connectAttempt ~= attempt then
+		return
+	end
+	state.connectAttempt = nil
 	if not healthOk then
 		resetSessionState("daemon offline")
 		appendLog("Connection failed: " .. tostring(health))
@@ -151,7 +173,7 @@ local function connectSession()
 		return
 	end
 	openConnectionPrompt({
-		offerId = nil,
+		offerId = health.connectionOffer and health.connectionOffer.status == "pending" and health.connectionOffer.offerId or nil,
 		workspaceName = workspaceNameFromRoot(health.workspaceRoot)
 	})
 end
@@ -289,7 +311,11 @@ local function chooseStudioTruth()
 end
 
 state.uiActions.pollConnectionOffer = function()
+	local endpoint = baseUrl()
 	local ok, response = request("GET", "/studio/poll?studioInstanceId=" .. state.studioInstanceId .. "&" .. pluginVersionQuery())
+	if state.connected or state.connectAttempt or endpoint ~= baseUrl() then
+		return false, "Connection changed"
+	end
 	if not ok then
 		return false, response
 	end
@@ -305,6 +331,7 @@ state.uiActions.pollConnectionOffer = function()
 end
 
 local function disconnectSession()
+	state.connectAttempt = nil
 	pcall(disconnectWatcher)
 	hideConnectionPrompt()
 	if state.sessionId then
@@ -893,6 +920,9 @@ local function saveSettingsFromView()
 	local endpointChanged = nextHost ~= state.host or nextPort ~= state.port
 	local projectChanged = nextProjectId ~= state.selectedProjectId
 
+	if endpointChanged or projectChanged then
+		state.connectAttempt = nil
+	end
 	state.host = nextHost
 	state.port = nextPort
 	state.portCustomized = true

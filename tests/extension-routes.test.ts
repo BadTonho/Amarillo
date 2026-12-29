@@ -168,6 +168,15 @@ test("sidebar renders loading and error fallbacks instead of a blank webview", (
   assert.match(extensionSource, /handleSidebarVisible\(this\.context, runtimeState\)/);
 });
 
+test("the sidebar distinguishes startup from an offline bridge while health is unavailable", () => {
+  const source = readGeneratedExtensionFile("extension.js");
+  assert.match(source, /const starting = !running && bridgeState\.startInProgress/);
+  assert.match(source, /if \(healthError && !starting\)/);
+  assert.match(source, /starting \? "Bridge starting" : "Bridge offline"/);
+  assert.match(source, /starting \? \[\] : \[createSidebarAction\("Start Bridge"/);
+  assert.match(source, /runBridgeStart\(context, options\)\.finally\(refreshSidebar\)/);
+});
+
 test("sidebar exposes Auto Sync toggle and visual sync history actions", () => {
   const extensionSource = readGeneratedExtensionBundle();
   const packageJson = fs.readFileSync(

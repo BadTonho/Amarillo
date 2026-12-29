@@ -227,9 +227,11 @@ end
 -- ===== Offer poll loop while disconnected =====
 task.spawn(function()
 	while true do
-		if not state.connected then
-			local healthOk = pcall(fetchDaemonHealth)
-			if healthOk then
+		if not state.connected and not state.connectAttempt then
+			local callOk, healthOk = pcall(fetchDaemonHealth)
+			if state.connected or state.connectAttempt or state.pendingConnectionContext then
+				task.wait(OFFER_IDLE_POLL_INTERVAL)
+			elseif callOk and healthOk then
 				state.watchers.consecutiveOfferFailures = 0
 				local reqOk, reqResponse = state.uiActions.pollConnectionOffer()
 				if reqOk then

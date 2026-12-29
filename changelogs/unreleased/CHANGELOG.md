@@ -14,6 +14,8 @@
 
 ### Correções
 
+- **Demora para conectar o Studio em projetos grandes.** A ponte reaproveita a lista de pastas encontrada na descoberta dos projetos e abre a porta antes de ler os conteúdos para o histórico. A leitura continua em lotes e dá prioridade a alterações recentes. O painel mostra **Bridge starting** enquanto aguarda a primeira resposta.
+- **Avisos repetidos de conexão no Studio.** O botão **Connect** compartilha uma tentativa entre cliques e repete falhas transitórias de conexão por até 90 segundos. O plugin só consulta ofertas depois de uma resposta bem-sucedida de `/health`.
 - **Perda de alterações durante gravação em disco:** a fila de gravação de snapshots do Studio agora captura uma revisão imutável por escrita, preserva revisões recebidas durante uma gravação em andamento, confirma apenas o hash efetivamente persistido em disco e volta a agendar reenvios após erro transitório de escrita.
 - **Descarte de gravações ao desconectar:** encerrar uma sessão (`/session/close`) agora aguarda o término da gravação pendente em disco antes de remover a sessão, com limite de tempo e resposta explícita de erro em caso de falha ou timeout. O estado da sessão e a resposta de `/studio/snapshot` passam a diferenciar recebimento e persistência.
 - **Comandos sem resposta após desconexão:** encerramento de sessão, reconexão e troca de janela do Studio agora rejeitam imediatamente promessas de comandos pendentes (`pendingResponses`) em vez de deixá-las presas indefinidamente.
